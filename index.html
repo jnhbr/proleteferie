@@ -78,6 +78,11 @@ input{font:inherit}
 .q-tag{font-weight:600;margin:12px 0 4px;text-transform:uppercase;letter-spacing:.06em}
 .q-zeile{display:grid;grid-template-columns:1fr auto;column-gap:12px;width:100%;padding:5px 0;text-align:left;font:inherit;color:inherit;text-transform:uppercase}
 button.q-zeile:active{background:rgba(0,0,0,.06)}
+button.q-zeile{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:background .4s}
+button.q-zeile.halten{background:rgba(201,68,47,.14)}
+.loesch-was{border:1px solid var(--linie);padding:14px;margin:6px 0 18px}
+.loesch-was b{display:block;font:800 24px/1 var(--kopf);text-transform:uppercase}
+.loesch-was span{display:block;margin-top:6px;font:400 14px var(--mono);color:var(--grau)}
 .q-sub{grid-column:1/-1;font-size:12px;color:var(--tinte2);text-transform:none}
 .q-total{display:flex;justify-content:space-between;font-weight:600;font-size:16px;text-transform:uppercase}
 .q-fuss{text-align:center;margin-top:14px;letter-spacing:.2em;font-size:12px}
@@ -763,6 +768,32 @@ function bietAn(doc){
     ['Rückgängig',()=>{ref.delete().catch(fehler);toast('Rückgängig gemacht')}],
     ['Nochmals',()=>bietAn({...doc,zeit:Date.now(),geaendert:Date.now()})]]);
 }
+/* Gedrückt halten im Verlauf: Löschen */
+let halteT=null,halteEl=null,halteXY=null,halteSchluck=false;
+function halteStop(){clearTimeout(halteT);halteT=null;halteEl?.classList.remove('halten');halteEl=null}
+document.addEventListener('pointerdown',e=>{
+  const z=e.target.closest('button.q-zeile[data-a="bearbeite"]');if(!z||istZu())return;
+  halteStop();halteEl=z;halteXY=[e.clientX,e.clientY];z.classList.add('halten');
+  halteT=setTimeout(()=>{const id=z.dataset.id;halteStop();halteSchluck=true;setTimeout(()=>halteSchluck=false,800);navigator.vibrate?.(15);loeschFrage(id)},550);
+});
+document.addEventListener('pointermove',e=>{if(halteEl&&Math.hypot(e.clientX-halteXY[0],e.clientY-halteXY[1])>10)halteStop()});
+['pointerup','pointercancel','scroll'].forEach(t=>document.addEventListener(t,halteStop,true));
+document.addEventListener('contextmenu',e=>{if(e.target.closest('button.q-zeile'))e.preventDefault()});
+document.addEventListener('click',e=>{if(halteSchluck&&e.target.closest('button.q-zeile')){e.preventDefault();e.stopImmediatePropagation();halteSchluck=false}},true);
+function loeschFrage(id){
+  const e=S.ein.find(x=>x.id===id);if(!e)return;
+  const was=e.was&&e.kat!=='anders'?esc(e.was)+' · ':'';
+  sheet(`${kopfS('Eintrag löschen?')}
+    <div class="loesch-was"><b>${zeilenTitel(e)}</b><span>${was}${esc(wg())} ${geld(e.betrag)} · ${esc(pname(e.zahler))} für ${esc(fuerText(e))}</span></div>
+    <button class="btn warn" data-a="loeschja" data-id="${id}">Löschen</button>
+    <button class="btn leise" data-a="zu" style="margin-top:6px">Abbrechen</button>`,{typ:'loesch'});
+}
+function loeschJa(id){
+  const e=S.ein.find(x=>x.id===id);schliesse();if(!e)return;
+  const {id:_,...daten}=e,ref=fb.db.doc(`${pfad()}/eintraege/${id}`);
+  ref.delete().catch(fehler);
+  toast('Gelöscht',[['Rückgängig',()=>{ref.set(daten).catch(fehler);toast('Wiederhergestellt')}]]);
+}
 function loesche(){
   if(!confirm('Diesen Eintrag löschen?'))return;
   fb.db.doc(`${pfad()}/eintraege/${F.id}`).delete().catch(fehler);toast('Gelöscht');schliesse();
@@ -802,6 +833,7 @@ document.addEventListener('click',e=>{
     case 'vergiss':if(confirm('Trip von diesem Handy entfernen? Für die anderen bleibt er.')){const c=S.code;schliesse();vergissTrip(c);oeffne(null)}break;
     case 'zahlt':fb.db.collection(`${pfad()}/zahlungen`).add({von:el.dataset.von,an:el.dataset.an,betrag:zahl(el.dataset.b),zeit:Date.now(),erfasstVon:ichId()}).catch(fehler);toast('Abgehakt');break;
     case 'zahlungweg':fb.db.doc(`${pfad()}/zahlungen/${el.dataset.id}`).delete().catch(fehler);break;
+    case 'loeschja':loeschJa(el.dataset.id);break;
     case 'abschluesse':if(confirm(`Trip «${S.info.name}» abschliessen? Er kommt ins Archiv und kann wieder geöffnet werden.`))abschliessen();break;
     case 'ufmache':infoRef().update({status:'offen',kursCHF:firebase.firestore.FieldValue.delete(),kursWg:firebase.firestore.FieldValue.delete(),kursDatum:firebase.firestore.FieldValue.delete()}).catch(fehler);break;
     case 'abrteilen':abrTeilen();break;
