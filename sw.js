@@ -1,0 +1,11 @@
+const C='proleteferie-v1';
+const F=['./','index.html','config.js','manifest.json','icon-192.png','apple-touch-icon.png',
+  'img/bier.jpg','img/gin.jpg','img/espresso.jpg','img/aperol.jpg','img/essen.jpg'];
+self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>Promise.all(F.map(f=>c.add(f).catch(()=>{})))));self.skipWaiting()});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))));self.clients.claim()});
+self.addEventListener('fetch',e=>{
+  if(e.request.method!=='GET'||!e.request.url.startsWith(self.location.origin))return;
+  // Netz zuerst (GitHub Pages cacht 10 Min.), offline aus dem Cache
+  const img=e.request.destination==='image';
+  e.respondWith(caches.open(C).then(c=>fetch(e.request,img?{}:{cache:'no-cache'}).then(r=>{if(r.ok)c.put(e.request,r.clone());return r}).catch(()=>c.match(e.request,{ignoreSearch:true}))));
+});

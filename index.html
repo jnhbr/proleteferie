@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Proleteferie</title>
+<meta name="theme-color" content="#0a0a09">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Proleteferie">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="favicon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600&family=Big+Shoulders+Display:wght@700;800&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script src="config.js"></script>
+<style>
+:root{--grund:#0a0a09;--flaeche:#131311;--linie:#2a2925;--text:#f2efe6;--grau:#8c887c;--gelb:#fff139;--papier:#f1ede1;--tinte:#1c1b18;--tinte2:#6b665a;--rot:#c9442f;
+--kopf:'Big Shoulders Display',Impact,sans-serif;--fliess:Archivo,system-ui,sans-serif;--mono:'IBM Plex Mono',ui-monospace,monospace}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--grund);color:var(--text)}
+body{font:400 16px/1.4 var(--fliess);-webkit-font-smoothing:antialiased;min-height:100vh}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input{font:inherit}
+.wrap{max-width:520px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 6px) 16px calc(90px + env(safe-area-inset-bottom))}
+.zahl{font-variant-numeric:tabular-nums}
+
+/* Kopf */
+.kopf{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding:14px 0 12px;border-bottom:1px solid var(--linie)}
+.kopf .trip{text-align:left;min-width:0}
+.ueber{display:block;font:600 11px/1 var(--fliess);letter-spacing:.16em;text-transform:uppercase;color:var(--grau);margin-bottom:6px}
+.tname{display:block;font:800 34px/.95 var(--kopf);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tname::after{content:'';display:inline-block;width:9px;height:9px;border-right:2px solid var(--grau);border-bottom:2px solid var(--grau);transform:rotate(45deg) translate(-3px,-5px);margin-left:10px}
+.rand-knopf{flex:none;font:600 12px/1 var(--fliess);letter-spacing:.12em;text-transform:uppercase;color:var(--gelb);border:1px solid var(--gelb);padding:10px 12px}
+.zu-band{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;padding:10px 12px;border:1px solid var(--linie);font-size:14px;color:var(--grau)}
+.zu-band button{color:var(--gelb);font-weight:600;font-size:14px;white-space:nowrap}
+
+/* Saldo */
+.saldo{padding:14px 0 16px;font-size:15px;color:#bdb8aa}
+.saldo b{display:block;font:800 44px/1 var(--kopf);color:var(--gelb);margin-top:4px;font-variant-numeric:tabular-nums}
+.saldo b.neutral{color:var(--text)}
+
+/* Kacheln */
+.gross{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+.klein{display:grid;grid-template-columns:1fr 1fr 1fr;gap:2px;margin-top:2px}
+.kachel{position:relative;display:block;width:100%;aspect-ratio:9/10;background:#000;overflow:hidden;text-align:left}
+.klein .kachel{aspect-ratio:1/1}
+.kachel img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .15s ease}
+.kachel:active img{transform:scale(.96)}
+.kachel::after{content:'';position:absolute;left:0;right:0;bottom:0;height:42%;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.82));pointer-events:none}
+.kachel .kn{position:absolute;left:12px;right:10px;bottom:10px;z-index:1;font:800 25px/.92 var(--kopf);text-transform:uppercase}
+.klein .kachel .kn{font-size:19px;left:9px;bottom:8px}
+.kachel .kz{position:absolute;top:10px;right:11px;z-index:1;font:600 13px/1 var(--mono);color:var(--gelb)}
+.klein .kachel .kz{font-size:11px;top:8px;right:8px}
+.kachel.ohnebild{background:#161614;border:1px solid var(--linie)}
+.kachel.ohnebild::after{display:none}
+.kachel.ohnebild .kn{top:50%;bottom:auto;transform:translateY(-50%);text-align:center;left:0;right:0}
+.zu .kachel,.zu .anders{opacity:.35;pointer-events:none}
+.anders{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;margin-top:2px;background:var(--gelb);color:var(--grund);font:800 23px/1 var(--kopf);text-transform:uppercase;padding:20px}
+.anders .plus{font-size:30px;line-height:.7}
+
+/* Navigation */
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--grund);border-top:1px solid var(--linie);padding-bottom:env(safe-area-inset-bottom)}
+.nav div{max-width:520px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr)}
+.nav button{position:relative;padding:18px 2px 16px;font:600 12px/1 var(--fliess);letter-spacing:.1em;text-transform:uppercase;color:var(--grau)}
+.nav button.an{color:var(--text)}
+.nav button.an::before{content:'';position:absolute;top:-1px;left:22%;right:22%;height:2px;background:var(--gelb)}
+
+/* Quittung */
+.quittung{position:relative;background:var(--papier);color:var(--tinte);font:400 14px/1.45 var(--mono);padding:22px 18px 14px;margin:18px 2px 26px;font-variant-numeric:tabular-nums}
+.quittung::after{content:'';position:absolute;left:0;right:0;bottom:-8px;height:8px;background:conic-gradient(from -45deg at 50% 100%,var(--papier) 90deg,transparent 0) 0 0/16px 8px repeat-x}
+.q-kopf{text-align:center;text-transform:uppercase;line-height:1.5}
+.q-kopf b{font-weight:600;letter-spacing:.2em}
+.q-strich{border-top:1px dashed var(--tinte);margin:12px 0}
+.q-tag{font-weight:600;margin:12px 0 4px;text-transform:uppercase;letter-spacing:.06em}
+.q-zeile{display:grid;grid-template-columns:1fr auto;column-gap:12px;width:100%;padding:5px 0;text-align:left;font:inherit;color:inherit;text-transform:uppercase}
+button.q-zeile:active{background:rgba(0,0,0,.06)}
+.q-sub{grid-column:1/-1;font-size:12px;color:var(--tinte2);text-transform:none}
+.q-total{display:flex;justify-content:space-between;font-weight:600;font-size:16px;text-transform:uppercase}
+.q-fuss{text-align:center;margin-top:14px;letter-spacing:.2em;font-size:12px}
+.q-leer{text-align:center;padding:18px 0;color:var(--tinte2)}
+.q-plus{color:var(--tinte)}.q-minus{color:var(--rot)}
+.q-zahlung{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 12px;padding:8px 0;text-transform:uppercase}
+.q-zahlung button{grid-column:1/-1;justify-self:start;border:1px solid var(--tinte);padding:7px 12px;font:600 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase}
+.q-erledigt{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:4px 0;text-transform:uppercase;color:var(--tinte2)}
+.q-erledigt s{text-decoration-thickness:1px}
+.q-erledigt button{font:600 12px var(--mono);color:var(--tinte2);padding:2px 4px}
+.quitt{text-align:center;font:600 18px var(--mono);letter-spacing:.2em;padding:6px 0}
+
+/* Rangliste */
+.abschnitt{font:600 11px/1 var(--fliess);letter-spacing:.16em;text-transform:uppercase;color:var(--grau);margin:24px 0 10px}
+.sieger{display:grid;grid-template-columns:96px 1fr;gap:14px;align-items:center;border-bottom:1px solid var(--linie);padding-bottom:16px}
+.sieger img{width:96px;height:120px;object-fit:cover;background:#000}
+.sieger .sn{font:800 34px/.95 var(--kopf);text-transform:uppercase}
+.sieger .sz{font:600 14px var(--mono);color:var(--gelb);margin-top:6px}
+.rang{display:grid;grid-template-columns:34px 1fr auto;gap:2px 10px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--linie)}
+.rang .rn{font:800 26px/1 var(--kopf);color:var(--gelb)}
+.rang .rname{font:800 26px/1 var(--kopf);text-transform:uppercase}
+.rang .rwert{font:800 26px/1 var(--kopf);text-align:right;font-variant-numeric:tabular-nums}
+.rang .rdetail{grid-column:2/-1;font-size:13px;color:var(--grau)}
+.getraenke{display:grid;grid-template-columns:1fr auto;gap:8px;font-size:15px}
+.getraenke span:nth-child(even){font-family:var(--mono);color:var(--gelb);text-align:right}
+
+/* Start */
+.start{max-width:520px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 40px) 20px 40px;text-align:left}
+.start img{width:112px;height:112px;display:block;margin-bottom:26px}
+.start h1{font:800 58px/.9 var(--kopf);text-transform:uppercase}
+.start p{color:var(--grau);margin:12px 0 30px;max-width:30ch}
+.liste-trip{display:flex;justify-content:space-between;align-items:baseline;gap:10px;width:100%;padding:14px 0;border-bottom:1px solid var(--linie);text-align:left}
+.liste-trip b{font:800 24px/1 var(--kopf);text-transform:uppercase}
+.liste-trip span{font:400 12px var(--mono);color:var(--grau);white-space:nowrap}
+.liste-trip.aktiv b{color:var(--gelb)}
+
+/* Knöpfe, Felder */
+.btn{display:block;width:100%;padding:17px;margin-top:10px;border:1px solid var(--linie);font:800 21px/1 var(--kopf);text-transform:uppercase;text-align:center}
+.btn.gelb{background:var(--gelb);color:var(--grund);border-color:var(--gelb)}
+.btn.leise{font:600 14px/1 var(--fliess);letter-spacing:.06em;text-transform:none;color:var(--grau)}
+.btn.warn{color:var(--rot);border-color:#4a2a24}
+.lab{display:block;font:600 11px/1 var(--fliess);letter-spacing:.16em;text-transform:uppercase;color:var(--grau);margin:20px 0 9px}
+.feld{width:100%;background:#000;border:1px solid var(--linie);color:var(--text);font:400 17px var(--fliess);padding:14px;border-radius:0;outline:none;-webkit-appearance:none}
+.feld:focus{border-color:var(--gelb)}
+.feld.code{font:600 30px var(--mono);letter-spacing:.2em;text-transform:uppercase;text-align:center}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--linie);padding:11px 14px;font:600 15px/1 var(--fliess)}
+.chip.an{background:var(--gelb);color:var(--grund);border-color:var(--gelb)}
+.chip.dunkel.an{background:var(--text);border-color:var(--text)}
+.reihe{display:flex;gap:8px;align-items:stretch}
+.stepper{display:grid;grid-template-columns:58px 1fr 58px;border:1px solid var(--linie)}
+.stepper button{font:400 30px/1 var(--fliess);color:var(--text);height:58px}
+.stepper button:active{background:#1d1d1a}
+.stepper .wert{display:flex;align-items:center;justify-content:center;font:800 40px/1 var(--kopf);border-left:1px solid var(--linie);border-right:1px solid var(--linie)}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--linie);margin-bottom:8px}
+.seg button{padding:11px;font:600 13px/1 var(--fliess);letter-spacing:.08em;text-transform:uppercase;color:var(--grau)}
+.seg button.an{background:var(--text);color:var(--grund)}
+.preis{display:flex;align-items:baseline;border:1px solid var(--linie);background:#000;padding:0 14px}
+.preis:focus-within{border-color:var(--gelb)}
+.preis span{font:600 14px var(--mono);color:var(--grau);margin-right:10px}
+.preis input{flex:1;min-width:0;background:none;border:0;outline:none;color:var(--text);font:800 40px/1 var(--kopf);padding:10px 0}
+.hinweis{font:400 13px var(--mono);color:var(--grau);margin-top:8px;min-height:1em}
+.hinweis b{color:var(--gelb);font-weight:600}
+
+/* Sheet */
+.overlay{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.65);opacity:0;transition:opacity .2s}
+.overlay.offen{opacity:1}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-width:520px;margin:0 auto;background:var(--flaeche);border-top:2px solid var(--gelb);max-height:94vh;overflow-y:auto;padding:0 18px calc(22px + env(safe-area-inset-bottom));transform:translateY(100%);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.overlay.offen .sheet{transform:none}
+.s-kopf{display:flex;justify-content:space-between;align-items:center;padding:18px 0 4px}
+.s-titel{font:800 30px/1 var(--kopf);text-transform:uppercase}
+.s-zu{font:400 30px/1 var(--fliess);color:var(--grau);padding:0 4px}
+.s-bild{position:relative;margin:0 -18px;height:120px;overflow:hidden;background:#000}
+.s-bild img{width:100%;height:100%;object-fit:cover;object-position:center 40%}
+.s-bild::after{content:'';position:absolute;inset:0;background:linear-gradient(rgba(0,0,0,0) 30%,rgba(19,19,17,1))}
+.s-bild .s-titel{position:absolute;left:18px;bottom:6px;z-index:1}
+.s-bild .s-zu{position:absolute;right:14px;top:10px;z-index:1;color:var(--text)}
+.grosscode{font:600 44px/1 var(--mono);letter-spacing:.14em;color:var(--gelb);text-align:center;padding:22px 0 6px}
+.link{font:400 13px var(--mono);color:var(--grau);text-align:center;word-break:break-all}
+.text{color:#bdb8aa;font-size:15px;margin-top:10px}
+
+.toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);z-index:40;background:var(--text);color:var(--grund);font:600 14px var(--fliess);padding:12px 16px;max-width:90vw;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.da{opacity:1}
+.laden{padding:80px 0;text-align:center;color:var(--grau);font-family:var(--mono)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast" class="toast"></div>
+<script>
+const KAT={
+  bier:{n:'Bier',g:1,img:'img/bier.jpg',bsp:'z. B. Quöllfrisch, Pale Ale'},
+  gin:{n:'Gin Tonic',g:1,img:'img/gin.jpg',bsp:'z. B. Hendrick’s'},
+  espresso:{n:'Espresso Martini',g:1,img:'img/espresso.jpg',bsp:'freiwillig'},
+  aperol:{n:'Aperol Spritz',g:1,img:'img/aperol.jpg',bsp:'freiwillig'},
+  uber:{n:'Uber',g:0,img:'img/uber.jpg',bsp:'z. B. Flughafe → Hotel'},
+  essen:{n:'Ässe',g:0,img:'img/essen.jpg',bsp:'z. B. Pizza am Hafe'},
+  unterkunft:{n:'Unterkunft',g:0,img:'img/unterkunft.jpg',bsp:'z. B. Airbnb, 3 Nächt'},
+  anders:{n:'Anders',g:0,img:null,bsp:'z. B. Shots, Eintritt, Glace'}
+};
+const GROSS=['bier','gin','espresso','aperol'],KLEIN=['uber','essen','unterkunft'];
+const ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const S={code:null,info:null,ein:[],zahl:[],ansicht:'bar',sheet:null};
+const fb={db:null,unsub:[]};
+let F=null;
+
+/* ---------- Hilfen ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rid=(n=8)=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>ABC[b%ABC.length]).join('');
+const r2=x=>Math.round(x*100)/100;
+const zahl=s=>{const x=parseFloat(String(s).replace(/[’' ]/g,'').replace(',','.'));return isFinite(x)?x:0};
+const geld=x=>r2(x).toLocaleString('de-CH',{minimumFractionDigits:2,maximumFractionDigits:2});
+const wg=()=>S.info?.waehrung||'CHF';
+const anz=x=>{const r=Math.round(x*10)/10;return Number.isInteger(r)?String(r):r.toLocaleString('de-CH')};
+const zeigCode=c=>c?c.slice(0,3)+'-'+c.slice(3):'';
+const normCode=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const gueltig=c=>/^[A-Z2-9]{6}$/.test(c)&&[...c].every(x=>ABC.includes(x));
+const ls={get:(k,d=null)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch{return d}},set:(k,v)=>localStorage.setItem(k,JSON.stringify(v)),del:k=>localStorage.removeItem(k)};
+const trips=()=>ls.get('pf_trips',[]);
+function merkTrip(code,name,status){const t=trips().filter(x=>x.code!==code);const alt=trips().find(x=>x.code===code)||{};t.unshift({...alt,code,name:name||alt.name||zeigCode(code),status:status||alt.status||'offen',zuletzt:Date.now()});ls.set('pf_trips',t.slice(0,40))}
+function vergissTrip(code){ls.set('pf_trips',trips().filter(x=>x.code!==code));ls.del('pf_ich_'+code);if(ls.get('pf_aktiv')===code)ls.del('pf_aktiv')}
+const personen=()=>S.info?.personen||[];
+const pname=id=>personen().find(p=>p.id===id)?.name||'?';
+const ichId=()=>{const id=ls.get('pf_ich_'+S.code);return personen().some(p=>p.id===id)?id:null};
+const istZu=()=>S.info?.status==='zu';
+const pfad=c=>`proleteferie/${c||S.code}`;
+let tt;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('da');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('da'),2600)}
+const fehler=e=>toast('Hät nöd klappt: '+(e?.code||e?.message||e));
+
+/* ---------- Firebase ---------- */
+function ladeSkript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
+async function ladeFirebase(){
+  if(fb.db)return;
+  for(const f of['app','firestore'])await ladeSkript(`https://www.gstatic.com/firebasejs/10.12.0/firebase-${f}-compat.js`);
+  if(!firebase.apps.length)firebase.initializeApp(window.FIREBASE_CONFIG);
+  fb.db=firebase.firestore();
+  try{await fb.db.enablePersistence({synchronizeTabs:true})}catch(e){}
+}
+function oeffne(code){
+  fb.unsub.forEach(u=>u());fb.unsub=[];
+  S.code=code||null;S.info=null;S.ein=[];S.zahl=[];S.ansicht='bar';
+  if(code)ls.set('pf_aktiv',code);else ls.del('pf_aktiv');
+  render();
+  if(!code||!fb.db)return;
+  fb.unsub.push(fb.db.doc(`${pfad(code)}/info/trip`).onSnapshot(d=>{
+    if(!d.exists){if(!d.metadata.fromCache){toast('Dä Trip gits nöd meh');vergissTrip(code);oeffne(null)}return}
+    S.info=d.data();merkTrip(code,S.info.name,S.info.status);render();
+  },fehler));
+  fb.unsub.push(fb.db.collection(`${pfad(code)}/eintraege`).onSnapshot(q=>{S.ein=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.zeit-a.zeit);render()},fehler));
+  fb.unsub.push(fb.db.collection(`${pfad(code)}/zahlungen`).onSnapshot(q=>{S.zahl=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.zeit-a.zeit);render()},fehler));
+}
+const infoRef=()=>fb.db.doc(`${pfad()}/info/trip`);
+
+/* ---------- Rechnen ---------- */
+function saldi(){
+  const s={};personen().forEach(p=>s[p.id]=0);
+  for(const e of S.ein){const n=e.fuer?.length;if(!n)continue;s[e.zahler]=(s[e.zahler]||0)+e.betrag;e.fuer.forEach(f=>s[f]=(s[f]||0)-e.betrag/n)}
+  for(const z of S.zahl){s[z.von]=(s[z.von]||0)+z.betrag;s[z.an]=(s[z.an]||0)-z.betrag}
+  return s;
+}
+function ausgleich(s){
+  const plus=[],minus=[];
+  for(const[id,v]of Object.entries(s)){const x=r2(v);if(x>0.009)plus.push([id,x]);else if(x<-0.009)minus.push([id,-x])}
+  plus.sort((a,b)=>b[1]-a[1]);minus.sort((a,b)=>b[1]-a[1]);
+  const out=[];let i=0,j=0;
+  while(i<minus.length&&j<plus.length){const t=r2(Math.min(minus[i][1],plus[j][1]));if(t>0.009)out.push({von:minus[i][0],an:plus[j][0],betrag:t});minus[i][1]=r2(minus[i][1]-t);plus[j][1]=r2(plus[j][1]-t);if(minus[i][1]<0.01)i++;if(plus[j][1]<0.01)j++}
+  return out;
+}
+const istGetraenk=e=>e.getraenk??!!KAT[e.kat]?.g;
+function statistik(){
+  const p={},k={};personen().forEach(x=>p[x.id]={drinks:0,usgae:0,proKat:{}});
+  for(const e of S.ein){
+    const n=e.fuer?.length;if(!n)continue;
+    const key=e.kat==='anders'?(e.was||'Anders'):KAT[e.kat]?.n||e.kat;
+    for(const f of e.fuer){p[f]=p[f]||{drinks:0,usgae:0,proKat:{}};p[f].usgae+=e.betrag/n;if(istGetraenk(e)){p[f].drinks+=e.anzahl/n;p[f].proKat[key]=(p[f].proKat[key]||0)+e.anzahl/n}}
+    if(istGetraenk(e))k[e.kat==='anders'?'a:'+key:e.kat]=(k[e.kat==='anders'?'a:'+key:e.kat]||0)+e.anzahl;
+  }
+  return{p,k};
+}
+function katZahl(kat){let a=0,b=0;for(const e of S.ein)if(e.kat===kat){a+=e.anzahl||0;b+=e.betrag}return{a,b}}
+
+/* ---------- Ansichten ---------- */
+function render(){
+  const app=$('#app');
+  if(!S.code){app.innerHTML=startHtml();return}
+  if(!S.info){app.innerHTML='<div class="laden">Trip wird glade …</div>';return}
+  const v={bar:barHtml,verlauf:verlaufHtml,abr:abrHtml,rang:rangHtml}[S.ansicht]||barHtml;
+  app.innerHTML=`<div class="wrap ${istZu()?'zu':''}">${kopfHtml()}${v()}</div>${navHtml()}`;
+  if(!ichId()&&!S.sheet)werBischDu();
+}
+function startHtml(){
+  const t=trips();
+  return `<div class="start">
+    <img src="icon-512.png" alt="">
+    <h1>Proleteferie</h1>
+    <p>Wer hät was zahlt, wer schuldet wem. Für jede Trip en eigene Link.</p>
+    <button class="btn gelb" data-a="neu">Neue Trip mache</button>
+    <button class="btn" data-a="code">Code iigä</button>
+    ${t.length?`<div class="abschnitt">Dini Trips</div>${tripListe()}`:''}
+  </div>`;
+}
+function tripListe(){
+  return trips().map(t=>`<button class="liste-trip ${t.code===S.code?'aktiv':''}" data-a="wechsle" data-code="${t.code}"><b>${esc(t.name)}</b><span>${t.status==='zu'?'abgschlosse · ':''}${zeigCode(t.code)}</span></button>`).join('');
+}
+function kopfHtml(){
+  return `<header class="kopf">
+    <button class="trip" data-a="menu"><span class="ueber">Trip · ${esc(wg())}</span><span class="tname">${esc(S.info.name)}</span></button>
+    <button class="rand-knopf" data-a="teile">Teile</button>
+  </header>
+  ${istZu()?`<div class="zu-band"><span>Abgschlosse, nur no zum Aaluege.</span><button data-a="neu">Neue Trip</button></div>`:''}`;
+}
+function navHtml(){
+  const b=[['bar','Bar'],['verlauf','Verlauf'],['abr','Abrächnig'],['rang','Rangliste']];
+  return `<nav class="nav"><div>${b.map(([k,t])=>`<button data-a="ansicht" data-v="${k}" class="${S.ansicht===k?'an':''}">${t}</button>`).join('')}</div></nav>`;
+}
+function kachel(k){
+  const K=KAT[k],z=katZahl(k);
+  const info=K.g?(z.a?`${anz(z.a)}×`:''):(z.b?`${geld(z.b)}`:'');
+  return `<button class="kachel" data-a="erfasse" data-k="${k}"><img src="${K.img}" alt="" onerror="this.parentNode.classList.add('ohnebild');this.remove()"><span class="kn">${esc(K.n)}</span>${info?`<span class="kz">${info}</span>`:''}</button>`;
+}
+function saldoHtml(){
+  const id=ichId();if(!id)return'';
+  const v=r2(saldi()[id]||0);
+  const txt=v>0.009?'Du überchunsch no':v<-0.009?'Du schuldisch no':'Du bisch quitt';
+  return `<section class="saldo">${txt}<b class="${Math.abs(v)<0.01?'neutral':''}">${esc(wg())} ${geld(Math.abs(v))}</b></section>`;
+}
+function barHtml(){
+  return `${saldoHtml()}
+  <div class="gross">${GROSS.map(kachel).join('')}</div>
+  <div class="klein">${KLEIN.map(kachel).join('')}</div>
+  <button class="anders" data-a="erfasse" data-k="anders"><span class="plus">+</span> Öppis anders</button>`;
+}
+function fuerText(e){
+  const ids=e.fuer||[];
+  if(ids.length===1&&ids[0]===e.zahler)return 'sich sälber';
+  if(ids.length===personen().length&&personen().every(p=>ids.includes(p.id)))return 'alli';
+  return ids.map(pname).join(', ');
+}
+function zeilenTitel(e){
+  const n=e.kat==='anders'?(e.was||'Anders'):KAT[e.kat]?.n||e.kat;
+  return `${istGetraenk(e)?anz(e.anzahl)+'× ':''}${esc(n)}`;
+}
+function quittungKopf(titel){
+  return `<div class="q-kopf"><b>Proleteferie</b><br>${titel}<br>Trip ${esc(S.info.name)} · ${esc(wg())}<br>${personen().length} Lüt · Code ${zeigCode(S.code)}</div><div class="q-strich"></div>`;
+}
+function verlaufHtml(){
+  if(!S.ein.length)return `<div class="quittung">${quittungKopf('Verlauf')}<div class="q-leer">Na nüt iitreit.<br>Tipp uf es Getränk.</div></div>`;
+  let html='',tag='',tot=0;
+  for(const e of S.ein){
+    const t=new Date(e.zeit).toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'});
+    if(t!==tag){html+=`<div class="q-tag">${esc(t)}</div>`;tag=t}
+    tot+=e.betrag;
+    const was=e.kat!=='anders'&&e.was?esc(e.was)+' · ':'';
+    html+=`<button class="q-zeile" data-a="bearbeite" data-id="${e.id}"><span>${zeilenTitel(e)}</span><span>${geld(e.betrag)}</span><span class="q-sub">${was}${esc(pname(e.zahler))} für ${esc(fuerText(e))}</span></button>`;
+  }
+  return `<div class="quittung">${quittungKopf('Verlauf')}${html}<div class="q-strich"></div><div class="q-total"><span>Total</span><span>${esc(wg())} ${geld(tot)}</span></div><div class="q-fuss">Prost &amp; merci</div></div>`;
+}
+function abrHtml(){
+  const s=saldi(),offen=ausgleich(s);
+  const sal=personen().map(p=>{const v=r2(s[p.id]||0);return `<div class="q-zeile"><span>${esc(p.name)}</span><span class="${v<-0.009?'q-minus':'q-plus'}">${v>0.009?'+':v<-0.009?'−':''}${geld(Math.abs(v))}</span></div>`}).join('');
+  const off=offen.length?offen.map(z=>`<div class="q-zahlung"><span>${esc(pname(z.von))} → ${esc(pname(z.an))}</span><span>${geld(z.betrag)}</span>${istZu()?'':`<button data-a="zahlt" data-von="${z.von}" data-an="${z.an}" data-b="${z.betrag}">Isch zahlt</button>`}</div>`).join('')
+    :`<div class="quitt">${S.ein.length?'Alles quitt':'Na nüt z’abrächne'}</div>`;
+  const erl=S.zahl.length?`<div class="q-strich"></div><div class="q-tag">Erledigt</div>${S.zahl.map(z=>`<div class="q-erledigt"><s>${esc(pname(z.von))} → ${esc(pname(z.an))}</s><span>${geld(z.betrag)}</span>${istZu()?'<span></span>':`<button data-a="zahlungweg" data-id="${z.id}" aria-label="Rückgängig">×</button>`}</div>`).join('')}`:'';
+  return `<div class="quittung">${quittungKopf('Abrächnig')}
+    <div class="q-tag">Saldo</div>${sal}
+    <div class="q-strich"></div><div class="q-tag">Wer zahlt wem</div>${off}${erl}
+    <div class="q-strich"></div><div class="q-fuss">Zahlbar per Twint</div></div>
+    ${istZu()?`<button class="btn" data-a="ufmache">Trip wieder ufmache</button>`:`<button class="btn" data-a="abschluesse">Trip abschlüüsse</button>`}`;
+}
+function rangHtml(){
+  const {p,k}=statistik();
+  const top=Object.entries(k).sort((a,b)=>b[1]-a[1])[0];
+  let sieger='';
+  if(top){const kat=top[0],K=KAT[kat];const name=kat.startsWith('a:')?kat.slice(2):K.n;const img=K?.img&&KAT[kat].g?`<img src="${K.img}" alt="">`:'<span></span>';
+    sieger=`<div class="abschnitt">Trip-Getränk</div><div class="sieger">${img}<div><div class="sn">${esc(name)}</div><div class="sz">${anz(top[1])}× bstellt</div></div></div>`}
+  const rang=personen().map(x=>({...x,...p[x.id]})).sort((a,b)=>b.drinks-a.drinks||b.usgae-a.usgae);
+  const zeilen=rang.map((x,i)=>{const det=Object.entries(x.proKat||{}).sort((a,b)=>b[1]-a[1]).map(([n,v])=>`${anz(v)} ${esc(n)}`).join(' · ');
+    return `<div class="rang"><span class="rn">${i+1}</span><span class="rname">${esc(x.name)}</span><span class="rwert">${anz(x.drinks||0)}</span><span class="rdetail">${det||'no nüt trunke'} · usgä ${esc(wg())} ${geld(x.usgae||0)}</span></div>`}).join('');
+  const alle=Object.entries(k).sort((a,b)=>b[1]-a[1]).map(([kat,v])=>`<span>${esc(kat.startsWith('a:')?kat.slice(2):KAT[kat].n)}</span><span>${anz(v)}×</span>`).join('');
+  if(!S.ein.length)return `<div class="abschnitt">Rangliste</div><p class="text">Sobald öppis iitreit isch, gits do d Rangliste.</p>`;
+  return `${sieger}<div class="abschnitt">Rangliste Getränk</div>${zeilen}${alle?`<div class="abschnitt">Alli Getränk</div><div class="getraenke">${alle}</div>`:''}`;
+}
+
+/* ---------- Sheets ---------- */
+function sheet(html,{fest=false,typ=''}={}){
+  schliesse();
+  const o=document.createElement('div');o.className='overlay';o.dataset.typ=typ;
+  o.innerHTML=`<div class="sheet">${html}</div>`;
+  if(!fest)o.addEventListener('click',e=>{if(e.target===o)schliesse()});
+  document.body.appendChild(o);S.sheet=o;
+  requestAnimationFrame(()=>o.classList.add('offen'));
+  return o.firstElementChild;
+}
+function schliesse(){const o=S.sheet;if(!o)return;S.sheet=null;F=null;o.classList.remove('offen');setTimeout(()=>o.remove(),250);if(S.code&&S.info&&!ichId())setTimeout(()=>{if(!S.sheet)werBischDu()},260)}
+const kopfS=(t,zu=true)=>`<div class="s-kopf"><span class="s-titel">${t}</span>${zu?'<button class="s-zu" data-a="zu" aria-label="Schliesse">×</button>':''}</div>`;
+
+function werBischDu(){
+  const sh=sheet(`${kopfS('Wer bisch du?',false)}
+    <p class="text">Tipp uf din Name. Das Handy merkt sich das für dä Trip.</p>
+    <div class="chips" style="margin-top:16px">${personen().map(p=>`<button class="chip" data-a="ichbi" data-id="${p.id}">${esc(p.name)}</button>`).join('')}</div>
+    <span class="lab">Ich bi neu</span>
+    <div class="reihe"><input class="feld" id="neuname" placeholder="Din Name" autocomplete="off"><button class="rand-knopf" data-a="ichbineu">Dezue</button></div>
+    <button class="btn leise" data-a="menu">Anderi Trip</button>`,{fest:true,typ:'wer'});
+}
+async function ichBiNeu(){
+  const n=$('#neuname').value.trim();if(!n)return toast('Bitte en Name iigä');
+  const vorhanden=personen().find(p=>p.name.toLowerCase()===n.toLowerCase());
+  if(vorhanden){ls.set('pf_ich_'+S.code,vorhanden.id);schliesse();render();return}
+  const p={id:rid(6),name:n};
+  ls.set('pf_ich_'+S.code,p.id);schliesse();
+  infoRef().update({personen:firebase.firestore.FieldValue.arrayUnion(p)}).catch(fehler);
+}
+function menu(){
+  const t=S.info;
+  sheet(`${kopfS('Trips')}
+    ${tripListe()||'<p class="text">Na kei Trips uf dem Handy.</p>'}
+    <button class="btn gelb" data-a="neu">Neue Trip mache</button>
+    <button class="btn" data-a="code">Code iigä</button>
+    ${t?`<span class="lab">Dä Trip: ${esc(t.name)}</span>
+    <div class="chips">${personen().map(p=>`<span class="chip ${p.id===ichId()?'an':''}">${esc(p.name)}</span>`).join('')}</div>
+    <div class="reihe" style="margin-top:10px"><input class="feld" id="personneu" placeholder="Wer isch no debii?" autocomplete="off"><button class="rand-knopf" data-a="persondezue">Dezue</button></div>
+    ${ichId()?`<button class="btn leise" data-a="nichtich">Ich bi nöd ${esc(pname(ichId()))}</button>`:''}
+    <button class="btn leise" data-a="vergiss">Trip vo dem Handy entferne</button>`:''}`);
+}
+function neuSheet(){
+  F={waehrung:'CHF'};
+  sheet(`${kopfS('Neue Trip')}
+    <span class="lab">Wohi gaht’s?</span><input class="feld" id="tname" placeholder="z. B. Mallorca 2027" autocomplete="off">
+    <span class="lab">Währung</span>
+    <div class="chips" id="wg">${['CHF','EUR','GBP','USD'].map(w=>`<button class="chip dunkel ${w==='CHF'?'an':''}" data-a="wg" data-w="${w}">${w}</button>`).join('')}</div>
+    <span class="lab">Din Name</span><input class="feld" id="tich" placeholder="z. B. Jan" autocomplete="off" value="${esc(ls.get('pf_name','')||'')}">
+    <span class="lab">Wer isch no debii? (freiwillig, mit Komma)</span><input class="feld" id="tandere" placeholder="Marc, Luca, Sämi" autocomplete="off">
+    <p class="hinweis">Di andere chönd sich au sälber dezue tue, wenn sie de Link öffned.</p>
+    <button class="btn gelb" data-a="tripstarte">Trip starte</button>`,{typ:'neu'});
+}
+async function tripStarte(){
+  const name=$('#tname').value.trim(),ich=$('#tich').value.trim();
+  if(!name)return toast('Wie heisst dä Trip?');if(!ich)return toast('Bitte din Name iigä');
+  ls.set('pf_name',ich);
+  const namen=[ich,...$('#tandere').value.split(/[,;\n]/).map(x=>x.trim()).filter(Boolean)];
+  const pers=[];for(const n of namen)if(!pers.some(p=>p.name.toLowerCase()===n.toLowerCase()))pers.push({id:rid(6),name:n});
+  let code;
+  try{for(let i=0;i<5;i++){code=rid(6);const d=await fb.db.doc(`${pfad(code)}/info/trip`).get();if(!d.exists)break}}catch(e){}
+  const info={name,waehrung:F.waehrung,status:'offen',erstellt:Date.now(),personen:pers,preise:{}};
+  fb.db.doc(`${pfad(code)}/info/trip`).set(info).catch(fehler);
+  ls.set('pf_ich_'+code,pers[0].id);merkTrip(code,name,'offen');
+  schliesse();oeffne(code);setTimeout(teilen,300);
+}
+function codeSheet(){
+  sheet(`${kopfS('Code iigä')}
+    <p class="text">De Code hesch vo dene, wo de Trip gmacht händ.</p>
+    <input class="feld code" id="codefeld" placeholder="ABC-123" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" style="margin-top:16px">
+    <button class="btn gelb" data-a="codeok">Mitmache</button>`,{typ:'code'});
+  setTimeout(()=>$('#codefeld')?.focus(),300);
+}
+async function codeOk(){
+  const c=normCode($('#codefeld').value);
+  if(!gueltig(c))return toast('De Code hät 6 Zeiche, z. B. K7Q-M2X');
+  try{const d=await fb.db.doc(`${pfad(c)}/info/trip`).get();if(!d.exists)return toast('Kein Trip mit dem Code');merkTrip(c,d.data().name,d.data().status)}catch(e){return fehler(e)}
+  schliesse();oeffne(c);
+}
+function teilen(){
+  if(!S.code)return;
+  const url=window.APP_URL+'?t='+S.code;
+  sheet(`${kopfS('Teile')}
+    <p class="text">Schick de Link i d Gruppe. Wer ihn öffnet, isch debii. Oder de Code iigä:</p>
+    <div class="grosscode">${zeigCode(S.code)}</div>
+    <div class="link">${esc(url)}</div>
+    <button class="btn gelb" data-a="linkteile">Link schicke</button>
+    <button class="btn" data-a="linkkopiere">Link kopiere</button>`,{typ:'teile'});
+}
+async function linkTeile(kopiere){
+  const url=window.APP_URL+'?t='+S.code,text=`Proleteferie: ${S.info?.name||'Trip'} (Code ${zeigCode(S.code)})`;
+  if(!kopiere&&navigator.share){try{await navigator.share({title:'Proleteferie',text,url});return}catch(e){if(e.name==='AbortError')return}}
+  try{await navigator.clipboard.writeText(url);toast('Link kopiert')}catch{prompt('Link kopiere:',url)}
+}
+
+/* ---------- Erfassen ---------- */
+function erfasse(kat,e){
+  if(istZu())return toast('De Trip isch abgschlosse');
+  const ich=ichId();if(!ich)return werBischDu();
+  const K=KAT[kat],alle=personen().map(p=>p.id);
+  F=e?{id:e.id,kat,was:e.was||'',anzahl:e.anzahl||1,manuell:true,modus:'tot',preis:String(e.betrag),zahler:e.zahler,fuer:[...e.fuer],getraenk:istGetraenk(e),zeit:e.zeit}
+     :{kat,was:'',anzahl:alle.length,manuell:false,modus:'stk',preis:'',zahler:ich,fuer:alle,getraenk:true};
+  if(!e){const p=S.info.preise?.[kat];if(K.g&&p)F.preis=String(p)}
+  if(!K.g&&kat!=='anders')F.modus='tot';
+  const bild=K.img?`<div class="s-bild"><img src="${K.img}" alt="" onerror="this.remove()"><span class="s-titel">${esc(K.n)}</span><button class="s-zu" data-a="zu" aria-label="Schliesse">×</button></div>`:kopfS(esc(K.n));
+  sheet(`${bild}
+    ${kat==='anders'?`<span class="lab">Was isch es?</span><input class="feld" id="f-was" placeholder="${esc(K.bsp)}" autocomplete="off" value="${esc(F.was)}">
+      <div class="chips" style="margin-top:8px"><button class="chip dunkel" data-a="f-art" data-g="1">Getränk</button><button class="chip dunkel" data-a="f-art" data-g="0">Öppis anders</button></div>`
+     :`<span class="lab">Was genau? (freiwillig)</span><input class="feld" id="f-was" placeholder="${esc(K.bsp)}" autocomplete="off" value="${esc(F.was)}">`}
+    <div id="f-anzblock"><span class="lab">Wieviel?</span>
+      <div class="stepper"><button data-a="f-minus" aria-label="Weniger">−</button><span class="wert" id="f-anz"></span><button data-a="f-plus" aria-label="Meh">+</button></div></div>
+    <span class="lab" id="f-preislab">Priis</span>
+    <div class="seg" id="f-seg"><button data-a="f-modus" data-m="stk">Pro Stück</button><button data-a="f-modus" data-m="tot">Total</button></div>
+    <label class="preis"><span>${esc(wg())}</span><input id="f-preis" inputmode="decimal" placeholder="0.00" value="${esc(F.preis)}" autocomplete="off"></label>
+    <p class="hinweis" id="f-total"></p>
+    <span class="lab">Wer hät zahlt?</span>
+    <div class="chips" id="f-zahler">${personen().map(p=>`<button class="chip" data-a="f-zahler" data-id="${p.id}">${esc(p.name)}</button>`).join('')}</div>
+    <span class="lab">Für wen?</span>
+    <div class="chips" id="f-fuer"><button class="chip dunkel" data-a="f-alli">Alli</button><button class="chip dunkel" data-a="f-nurich">Nur für mich</button>${personen().map(p=>`<button class="chip" data-a="f-fuer" data-id="${p.id}">${esc(p.name)}</button>`).join('')}</div>
+    <p class="hinweis" id="f-nurichtext"></p>
+    <button class="btn gelb" data-a="f-speichere">${e?'Speichere':'Iitrage'}</button>
+    ${e?'<button class="btn warn" data-a="f-loesche">Lösche</button>':''}`,{typ:'form'});
+  $('#f-was').addEventListener('input',ev=>{F.was=ev.target.value;if(F.kat==='anders'&&!F.id){const p=S.info.preise?.['a:'+F.was.trim().toLowerCase()];if(p&&!F.preisGetippt){F.preis=String(p);$('#f-preis').value=F.preis;formSync()}}});
+  $('#f-preis').addEventListener('input',ev=>{F.preis=ev.target.value;F.preisGetippt=true;formSync()});
+  formSync();
+}
+const fGetraenk=()=>KAT[F.kat].g||(F.kat==='anders'&&F.getraenk);
+const fTotal=()=>fGetraenk()&&F.modus==='stk'?zahl(F.preis)*F.anzahl:zahl(F.preis);
+function formSync(){
+  if(!F)return;const g=fGetraenk();
+  if(!g)F.modus='tot';
+  if(!F.manuell)F.anzahl=Math.max(1,F.fuer.length);
+  $('#f-anzblock').style.display=g?'':'none';
+  $('#f-seg').style.display=g?'':'none';
+  $('#f-anz').textContent=F.anzahl;
+  $('#f-preislab').textContent=g?'Priis':'Betrag total';
+  document.querySelectorAll('#f-seg button').forEach(b=>b.classList.toggle('an',b.dataset.m===F.modus));
+  document.querySelectorAll('[data-a="f-art"]').forEach(b=>b.classList.toggle('an',(b.dataset.g==='1')===!!F.getraenk));
+  document.querySelectorAll('#f-zahler .chip').forEach(b=>b.classList.toggle('an',b.dataset.id===F.zahler));
+  document.querySelectorAll('#f-fuer [data-a="f-fuer"]').forEach(b=>b.classList.toggle('an',F.fuer.includes(b.dataset.id)));
+  const alle=personen().length&&F.fuer.length===personen().length,nurich=F.fuer.length===1&&F.fuer[0]===F.zahler&&F.zahler===ichId();
+  document.querySelector('[data-a="f-alli"]').classList.toggle('an',alle);
+  document.querySelector('[data-a="f-nurich"]').classList.toggle('an',nurich);
+  $('#f-nurichtext').textContent=nurich?'Zählt nur für d Rangliste, niemer schuldet dir öppis.':'';
+  const t=fTotal(),n=F.fuer.length;
+  $('#f-total').innerHTML=t>0?`Total <b>${esc(wg())} ${geld(t)}</b>${n>1?` · ${geld(t/n)} pro Person`:''}`:'';
+}
+function formKlick(a,el){
+  if(a==='f-minus'){F.anzahl=Math.max(1,F.anzahl-1);F.manuell=true}
+  else if(a==='f-plus'){F.anzahl++;F.manuell=true}
+  else if(a==='f-modus'){const t=fTotal();F.modus=el.dataset.m;if(t>0){F.preis=String(r2(F.modus==='tot'?t:t/F.anzahl));$('#f-preis').value=F.preis}}
+  else if(a==='f-art'){F.getraenk=el.dataset.g==='1'}
+  else if(a==='f-zahler'){F.zahler=el.dataset.id}
+  else if(a==='f-fuer'){const id=el.dataset.id;F.fuer=F.fuer.includes(id)?F.fuer.filter(x=>x!==id):[...F.fuer,id]}
+  else if(a==='f-alli'){F.fuer=F.fuer.length===personen().length?[]:personen().map(p=>p.id)}
+  else if(a==='f-nurich'){const ich=ichId();F.zahler=ich;F.fuer=[ich];if(!F.manuell)F.anzahl=1;F.manuell=true}
+  else if(a==='f-speichere')return speichere();
+  else if(a==='f-loesche')return loesche();
+  formSync();
+}
+function speichere(){
+  const g=fGetraenk(),betrag=r2(fTotal());
+  if(F.kat==='anders'&&!F.was.trim())return toast('Was isch es?');
+  if(!(betrag>0))return toast('Bitte en Priis iigä');
+  if(!F.zahler)return toast('Wer hät zahlt?');
+  if(!F.fuer.length)return toast('Für wen isch es?');
+  const doc={kat:F.kat,was:F.was.trim(),anzahl:g?F.anzahl:1,betrag,zahler:F.zahler,fuer:F.fuer,getraenk:g,zeit:F.zeit||Date.now(),von:ichId(),geaendert:Date.now()};
+  const col=fb.db.collection(`${pfad()}/eintraege`);
+  (F.id?col.doc(F.id).set(doc):col.add(doc)).catch(fehler);
+  if(g&&doc.anzahl>0){const key=F.kat==='anders'?'a:'+doc.was.toLowerCase():F.kat;infoRef().update({['preise.'+key]:r2(betrag/doc.anzahl)}).catch(()=>{})}
+  toast(F.id?'Gspeicheret':`${g?doc.anzahl+'× ':''}${F.kat==='anders'?doc.was:KAT[F.kat].n} iitreit`);
+  schliesse();
+}
+function loesche(){
+  if(!confirm('Dä Iitrag lösche?'))return;
+  fb.db.doc(`${pfad()}/eintraege/${F.id}`).delete().catch(fehler);toast('Glöscht');schliesse();
+}
+
+/* ---------- Klicks ---------- */
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-a]');if(!el)return;const a=el.dataset.a;
+  if(a.startsWith('f-'))return formKlick(a,el);
+  switch(a){
+    case 'zu':schliesse();break;
+    case 'ansicht':S.ansicht=el.dataset.v;render();scrollTo(0,0);break;
+    case 'erfasse':erfasse(el.dataset.k);break;
+    case 'bearbeite':{const x=S.ein.find(y=>y.id===el.dataset.id);if(x){if(istZu())return toast('De Trip isch abgschlosse');erfasse(x.kat,x)}break}
+    case 'teile':teilen();break;
+    case 'linkteile':linkTeile(false);break;
+    case 'linkkopiere':linkTeile(true);break;
+    case 'menu':menu();break;
+    case 'neu':neuSheet();break;
+    case 'code':codeSheet();break;
+    case 'codeok':codeOk();break;
+    case 'tripstarte':tripStarte();break;
+    case 'wg':F.waehrung=el.dataset.w;document.querySelectorAll('#wg .chip').forEach(b=>b.classList.toggle('an',b===el));break;
+    case 'wechsle':schliesse();oeffne(el.dataset.code);break;
+    case 'ichbi':ls.set('pf_ich_'+S.code,el.dataset.id);schliesse();render();break;
+    case 'ichbineu':ichBiNeu();break;
+    case 'nichtich':ls.del('pf_ich_'+S.code);schliesse();break;
+    case 'persondezue':{const n=$('#personneu').value.trim();if(!n)return;if(personen().some(p=>p.name.toLowerCase()===n.toLowerCase()))return toast(n+' isch scho debii');
+      infoRef().update({personen:firebase.firestore.FieldValue.arrayUnion({id:rid(6),name:n})}).catch(fehler);toast(n+' isch jetzt debii');schliesse();break}
+    case 'vergiss':if(confirm('Trip vo dem Handy entferne? Für di andere bliibt er.')){const c=S.code;schliesse();vergissTrip(c);oeffne(null)}break;
+    case 'zahlt':fb.db.collection(`${pfad()}/zahlungen`).add({von:el.dataset.von,an:el.dataset.an,betrag:zahl(el.dataset.b),zeit:Date.now(),erfasstVon:ichId()}).catch(fehler);toast('Abghakt');break;
+    case 'zahlungweg':fb.db.doc(`${pfad()}/zahlungen/${el.dataset.id}`).delete().catch(fehler);break;
+    case 'abschluesse':if(confirm(`Trip «${S.info.name}» abschlüüsse? Er chunnt is Archiv und cha wieder ufgmacht werde.`))infoRef().update({status:'zu',abgeschlossen:Date.now()}).then(()=>toast('Trip abgschlosse')).catch(fehler);break;
+    case 'ufmache':infoRef().update({status:'offen'}).catch(fehler);break;
+  }
+});
+document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const id=e.target.id;if(id==='codefeld')codeOk();else if(id==='neuname')ichBiNeu();else if(id==='personneu')document.querySelector('[data-a="persondezue"]')?.click()});
+
+/* ---------- Start ---------- */
+(async()=>{
+  if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+  const q=new URLSearchParams(location.search),t=normCode(q.get('t'));
+  if(gueltig(t)){merkTrip(t);ls.set('pf_aktiv',t);history.replaceState(null,'',location.pathname)}
+  render();
+  try{await ladeFirebase()}catch(e){$('#app').innerHTML='<div class="laden">Kei Verbindig. Probier’s nomol.</div>';return}
+  oeffne(ls.get('pf_aktiv'));
+})();
+</script>
+</body>
+</html>

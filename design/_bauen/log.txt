@@ -1,0 +1,9 @@
+OK icon
+OK gin
+OK espresso
+OK bier
+FEHLER unterkunft
+FEHLER uber
+OK essen
+OK aperol
+FERTIG
