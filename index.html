@@ -137,6 +137,12 @@ button.q-zeile:active{background:rgba(0,0,0,.06)}
 .preis:focus-within{border-color:var(--gelb)}
 .preis span{font:600 14px var(--mono);color:var(--grau);margin-right:10px}
 .preis input{flex:1;min-width:0;background:none;border:0;outline:none;color:var(--text);font:800 40px/1 var(--kopf);padding:10px 0}
+.wg-box{margin-top:8px}
+.wg-liste{max-height:260px;overflow-y:auto;border:1px solid var(--linie);border-top:0;-webkit-overflow-scrolling:touch}
+.wg-liste button{display:grid;grid-template-columns:52px 1fr;gap:10px;width:100%;padding:12px 14px;border-bottom:1px solid var(--linie);text-align:left;font-size:15px}
+.wg-liste button:active,.wg-liste button.an{background:#1d1d1a}
+.wg-liste b{font:600 14px var(--mono);color:var(--gelb)}
+.wg-liste .leer{padding:14px;color:var(--grau);font-size:14px}
 .hinweis{font:400 13px var(--mono);color:var(--grau);margin-top:8px;min-height:1em}
 .hinweis b{color:var(--gelb);font-weight:600}
 
@@ -360,6 +366,45 @@ function rangHtml(){
   return `${sieger}<div class="abschnitt">Rangliste Getränk</div>${zeilen}${alle?`<div class="abschnitt">Alli Getränk</div><div class="getraenke">${alle}</div>`:''}`;
 }
 
+/* ---------- Währungen ---------- */
+const WG_HAUPT=['CHF','EUR','GBP','USD'];
+let _wgAlle=null;
+function wgAlle(){
+  if(_wgAlle)return _wgAlle;
+  let codes;try{codes=Intl.supportedValuesOf('currency')}catch{codes=null}
+  if(!codes||!codes.length)codes='AED AUD BGN BRL CAD CHF CNY CZK DKK EGP EUR GBP HKD HRK HUF IDR ILS INR ISK JPY KRW MAD MXN MYR NOK NZD PHP PLN RON RSD SEK SGD THB TRY TWD USD VND ZAR'.split(' ');
+  let dn=null;try{dn=new Intl.DisplayNames(['de-CH'],{type:'currency'})}catch{}
+  _wgAlle=codes.map(c=>({c,n:(dn&&dn.of(c))||c})).filter(x=>x.n!==x.c||!dn).sort((a,b)=>a.n.localeCompare(b.n,'de'));
+  return _wgAlle;
+}
+function wgPicker(ziel,akt){
+  const mehr=!WG_HAUPT.includes(akt);
+  return `<div data-ziel="${ziel}" data-akt="${esc(akt)}">
+    <div class="chips">${WG_HAUPT.map(w=>`<button class="chip dunkel ${w===akt?'an':''}" data-a="wg" data-w="${w}">${w}</button>`).join('')}<button class="chip dunkel ${mehr?'an':''}" data-a="wgmehr">${mehr?esc(akt):'Mehr …'}</button></div>
+    <div class="wg-box" hidden><input class="feld" data-wgsuche placeholder="Sueche: Land, Währung oder Code" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="wg-liste"></div></div>
+  </div>`;
+}
+function wgListe(box,q){
+  q=(q||'').trim().toLowerCase();
+  const akt=box.closest('[data-ziel]').dataset.akt;
+  const l=wgAlle().filter(x=>!q||x.c.toLowerCase().includes(q)||x.n.toLowerCase().includes(q));
+  box.querySelector('.wg-liste').innerHTML=l.length?l.map(x=>`<button data-a="wg" data-w="${x.c}" class="${x.c===akt?'an':''}"><b>${x.c}</b><span>${esc(x.n)}</span></button>`).join(''):'<div class="leer">Nüt gfunde</div>';
+}
+function wgWahl(el){
+  const z=el.closest('[data-ziel]'),w=el.dataset.w;z.dataset.akt=w;
+  z.querySelectorAll('.chips .chip').forEach(b=>b.classList.toggle('an',b.dataset.w===w||(b.dataset.a==='wgmehr'&&!WG_HAUPT.includes(w))));
+  const m=z.querySelector('[data-a="wgmehr"]');m.textContent=WG_HAUPT.includes(w)?'Mehr …':w;
+  z.querySelector('.wg-box').hidden=true;
+  if(z.dataset.ziel==='neu')F.waehrung=w;
+  else if(w!==S.info.waehrung)infoRef().update({waehrung:w}).then(()=>toast('Währig: '+w)).catch(fehler);
+}
+function wgMehr(el){
+  const z=el.closest('[data-ziel]'),box=z.querySelector('.wg-box');
+  box.hidden=!box.hidden;
+  if(!box.hidden){const i=box.querySelector('[data-wgsuche]');i.value='';wgListe(box,'');setTimeout(()=>i.focus(),50)}
+}
+document.addEventListener('input',e=>{if(e.target.matches('[data-wgsuche]'))wgListe(e.target.closest('.wg-box'),e.target.value)});
+
 /* ---------- Sheets ---------- */
 function sheet(html,{fest=false,typ=''}={}){
   schliesse();
@@ -398,6 +443,7 @@ function menu(){
     ${t?`<span class="lab">Dä Trip: ${esc(t.name)}</span>
     <div class="chips">${personen().map(p=>`<span class="chip ${p.id===ichId()?'an':''}">${esc(p.name)}</span>`).join('')}</div>
     <div class="reihe" style="margin-top:10px"><input class="feld" id="personneu" placeholder="Wer isch no debii?" autocomplete="off"><button class="rand-knopf" data-a="persondezue">Dezue</button></div>
+    <span class="lab">Währig vom Trip</span>${wgPicker('trip',wg())}
     ${ichId()?`<button class="btn leise" data-a="nichtich">Ich bi nöd ${esc(pname(ichId()))}</button>`:''}
     <button class="btn leise" data-a="vergiss">Trip vo dem Handy entferne</button>`:''}`);
 }
@@ -406,7 +452,7 @@ function neuSheet(){
   sheet(`${kopfS('Neue Trip')}
     <span class="lab">Wohi gaht’s?</span><input class="feld" id="tname" placeholder="z. B. Mallorca 2027" autocomplete="off">
     <span class="lab">Währung</span>
-    <div class="chips" id="wg">${['CHF','EUR','GBP','USD'].map(w=>`<button class="chip dunkel ${w==='CHF'?'an':''}" data-a="wg" data-w="${w}">${w}</button>`).join('')}</div>
+    ${wgPicker('neu','CHF')}
     <span class="lab">Din Name</span><input class="feld" id="tich" placeholder="z. B. Jan" autocomplete="off" value="${esc(ls.get('pf_name','')||'')}">
     <span class="lab">Wer isch no debii? (freiwillig, mit Komma)</span><input class="feld" id="tandere" placeholder="Marc, Luca, Sämi" autocomplete="off">
     <p class="hinweis">Di andere chönd sich au sälber dezue tue, wenn sie de Link öffned.</p>
@@ -554,7 +600,8 @@ document.addEventListener('click',e=>{
     case 'code':codeSheet();break;
     case 'codeok':codeOk();break;
     case 'tripstarte':tripStarte();break;
-    case 'wg':F.waehrung=el.dataset.w;document.querySelectorAll('#wg .chip').forEach(b=>b.classList.toggle('an',b===el));break;
+    case 'wg':wgWahl(el);break;
+    case 'wgmehr':wgMehr(el);break;
     case 'wechsle':schliesse();oeffne(el.dataset.code);break;
     case 'ichbi':ls.set('pf_ich_'+S.code,el.dataset.id);schliesse();render();break;
     case 'ichbineu':ichBiNeu();break;

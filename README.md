@@ -9,6 +9,7 @@ Live: https://jnhbr.github.io/proleteferie/ · Repo: `jnhbr/proleteferie` (GitHu
 - **Verlauf** (Quittung): jede Runde antippen → ändern/lösche
 - **Abrächnig** (Quittung): Saldo, wenigste Zahlungen «wer → wem», abhaken, Trip abschlüüsse / wieder ufmache
 - **Rangliste**: Trip-Getränk, Getränke pro Person, Usgä pro Person
+- Währung pro Trip: CHF, EUR, GBP, USD direkt, alle übrigen (Intl, 159) unter «Mehr …» mit Suche; im Trip-Menü änderbar
 - Teilen per Link `?t=CODE` oder 6-stelligen Code; kein Login, man tippt auf seinen Namen
 
 ## Technik
