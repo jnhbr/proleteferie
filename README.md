@@ -4,16 +4,16 @@ Einfache Trip-Abrechnung (wie Splitwise, nur simpler) für MST-Trips. Web-App f�
 Live: https://jnhbr.github.io/proleteferie/ · Repo: `jnhbr/proleteferie` (GitHub Pages, Branch `main`)
 
 ## Funktionen
-- **Bar**: Kacheln Bier, Gin Tonic, Espresso Martini, Aperol Spritz (gross), Uber, Ässe, Unterkunft (klein), «Öppis anders» (breit)
-- **Erfassen**: was genau (freiwillig) → Anzahl → Priis pro Stück/Total (letzter Stückpreis wird vorgeschlagen) → wer hät zahlt → für wen (Standard alli, «Nur für mich» = nur Statistik)
-- **Verlauf** (Quittung): jede Runde antippen → ändern/lösche
-- **Abrächnig** (Quittung): Saldo, wenigste Zahlungen «wer → wem», abhaken, Trip abschlüüsse / wieder ufmache
+- **Bar**: Kacheln Bier, Gin Tonic, Espresso Martini, Aperol Spritz (gross), Uber, Essen, Unterkunft (klein), «Etwas anderes» (breit)
+- **Erfassen**: was genau (freiwillig) → Anzahl → Preis pro Stück/Total (letzter Stückpreis wird vorgeschlagen) → wer hat bezahlt → für wen (Standard alle, «Nur für mich» = nur Statistik)
+- **Verlauf** (Quittung): jede Runde antippen → ändern/löschen
+- **Abrechnung** (Quittung): Saldo, wenigste Zahlungen «wer → wem», abhaken, Trip abschliessen / wieder öffnen
 - **Rangliste**: Trip-Getränk, Getränke pro Person, Usgä pro Person
 - Währung pro Trip: CHF, EUR, GBP, USD direkt, alle übrigen (Intl, 159) unter «Mehr …» mit Suche; im Trip-Menü änderbar
 - Teilen per Link `?t=CODE` oder 6-stelligen Code; kein Login, man tippt auf seinen Namen
 
 ## Technik
-- Eine Datei `index.html` (Vanilla JS), Texte in Mundart, Design: Barkarte (schwarz, MST-Gelb #fff139) + Quittung (Papier, IBM Plex Mono)
+- Eine Datei `index.html` (Vanilla JS), Texte auf Hochdeutsch (Schweizer Rechtschreibung), Design: Barkarte (schwarz, MST-Gelb #fff139) + Quittung (Papier, IBM Plex Mono)
 - Daten: Firestore im Projekt **meine-r** unter `proleteferie/<code>/<info|eintraege|zahlungen>` (Kontingent für neue Firebase-Projekte voll).
   Regeln in `~/Desktop/Claude/Projekte/pflanzis/firestore.rules` (gilt für Rezepte + Pflanzis + Proleteferie, alle Blöcke behalten),
   deployen mit `firebase deploy --only firestore:rules --project meine-r` im Pflanzis-Ordner.

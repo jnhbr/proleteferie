@@ -177,10 +177,10 @@ const KAT={
   gin:{n:'Gin Tonic',g:1,img:'img/gin.jpg',bsp:'z. B. Hendrick’s'},
   espresso:{n:'Espresso Martini',g:1,img:'img/espresso.jpg',bsp:'freiwillig'},
   aperol:{n:'Aperol Spritz',g:1,img:'img/aperol.jpg',bsp:'freiwillig'},
-  uber:{n:'Uber',g:0,img:'img/uber.jpg',bsp:'z. B. Flughafe → Hotel'},
-  essen:{n:'Ässe',g:0,img:'img/essen.jpg',bsp:'z. B. Pizza am Hafe'},
-  unterkunft:{n:'Unterkunft',g:0,img:'img/unterkunft.jpg',bsp:'z. B. Airbnb, 3 Nächt'},
-  anders:{n:'Anders',g:0,img:null,bsp:'z. B. Shots, Eintritt, Glace'}
+  uber:{n:'Uber',g:0,img:'img/uber.jpg',bsp:'z. B. Flughafen → Hotel'},
+  essen:{n:'Essen',g:0,img:'img/essen.jpg',bsp:'z. B. Pizza am Hafen'},
+  unterkunft:{n:'Unterkunft',g:0,img:'img/unterkunft.jpg',bsp:'z. B. Airbnb, 3 Nächte'},
+  anders:{n:'Anderes',g:0,img:null,bsp:'z. B. Shots, Eintritt, Glace'}
 };
 const GROSS=['bier','gin','espresso','aperol'],KLEIN=['uber','essen','unterkunft'];
 const ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -210,7 +210,7 @@ const ichId=()=>{const id=ls.get('pf_ich_'+S.code);return personen().some(p=>p.i
 const istZu=()=>S.info?.status==='zu';
 const pfad=c=>`proleteferie/${c||S.code}`;
 let tt;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('da');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('da'),2600)}
-const fehler=e=>toast('Hät nöd klappt: '+(e?.code||e?.message||e));
+const fehler=e=>toast('Hat nicht geklappt: '+(e?.code||e?.message||e));
 
 /* ---------- Firebase ---------- */
 function ladeSkript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
@@ -228,7 +228,7 @@ function oeffne(code){
   render();
   if(!code||!fb.db)return;
   fb.unsub.push(fb.db.doc(`${pfad(code)}/info/trip`).onSnapshot(d=>{
-    if(!d.exists){if(!d.metadata.fromCache){toast('Dä Trip gits nöd meh');vergissTrip(code);oeffne(null)}return}
+    if(!d.exists){if(!d.metadata.fromCache){toast('Diesen Trip gibt es nicht mehr');vergissTrip(code);oeffne(null)}return}
     S.info=d.data();merkTrip(code,S.info.name,S.info.status);render();
   },fehler));
   fb.unsub.push(fb.db.collection(`${pfad(code)}/eintraege`).onSnapshot(q=>{S.ein=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.zeit-a.zeit);render()},fehler));
@@ -256,7 +256,7 @@ function statistik(){
   const p={},k={};personen().forEach(x=>p[x.id]={drinks:0,usgae:0,proKat:{}});
   for(const e of S.ein){
     const n=e.fuer?.length;if(!n)continue;
-    const key=e.kat==='anders'?(e.was||'Anders'):KAT[e.kat]?.n||e.kat;
+    const key=e.kat==='anders'?(e.was||'Anderes'):KAT[e.kat]?.n||e.kat;
     for(const f of e.fuer){p[f]=p[f]||{drinks:0,usgae:0,proKat:{}};p[f].usgae+=e.betrag/n;if(istGetraenk(e)){p[f].drinks+=e.anzahl/n;p[f].proKat[key]=(p[f].proKat[key]||0)+e.anzahl/n}}
     if(istGetraenk(e))k[e.kat==='anders'?'a:'+key:e.kat]=(k[e.kat==='anders'?'a:'+key:e.kat]||0)+e.anzahl;
   }
@@ -268,7 +268,7 @@ function katZahl(kat){let a=0,b=0;for(const e of S.ein)if(e.kat===kat){a+=e.anza
 function render(){
   const app=$('#app');
   if(!S.code){app.innerHTML=startHtml();return}
-  if(!S.info){app.innerHTML='<div class="laden">Trip wird glade …</div>';return}
+  if(!S.info){app.innerHTML='<div class="laden">Trip wird geladen …</div>';return}
   const v={bar:barHtml,verlauf:verlaufHtml,abr:abrHtml,rang:rangHtml}[S.ansicht]||barHtml;
   app.innerHTML=`<div class="wrap ${istZu()?'zu':''}">${kopfHtml()}${v()}</div>${navHtml()}`;
   if(!ichId()&&!S.sheet)werBischDu();
@@ -278,24 +278,24 @@ function startHtml(){
   return `<div class="start">
     <img src="icon-512.png" alt="">
     <h1>Proleteferie</h1>
-    <p>Wer hät was zahlt, wer schuldet wem. Für jede Trip en eigene Link.</p>
-    <button class="btn gelb" data-a="neu">Neue Trip mache</button>
-    <button class="btn" data-a="code">Code iigä</button>
-    ${t.length?`<div class="abschnitt">Dini Trips</div>${tripListe()}`:''}
+    <p>Wer hat was bezahlt, wer schuldet wem. Für jeden Trip ein eigener Link.</p>
+    <button class="btn gelb" data-a="neu">Neuen Trip starten</button>
+    <button class="btn" data-a="code">Code eingeben</button>
+    ${t.length?`<div class="abschnitt">Deine Trips</div>${tripListe()}`:''}
   </div>`;
 }
 function tripListe(){
-  return trips().map(t=>`<button class="liste-trip ${t.code===S.code?'aktiv':''}" data-a="wechsle" data-code="${t.code}"><b>${esc(t.name)}</b><span>${t.status==='zu'?'abgschlosse · ':''}${zeigCode(t.code)}</span></button>`).join('');
+  return trips().map(t=>`<button class="liste-trip ${t.code===S.code?'aktiv':''}" data-a="wechsle" data-code="${t.code}"><b>${esc(t.name)}</b><span>${t.status==='zu'?'abgeschlossen · ':''}${zeigCode(t.code)}</span></button>`).join('');
 }
 function kopfHtml(){
   return `<header class="kopf">
     <button class="trip" data-a="menu"><span class="ueber">Trip · ${esc(wg())}</span><span class="tname">${esc(S.info.name)}</span></button>
-    <button class="rand-knopf" data-a="teile">Teile</button>
+    <button class="rand-knopf" data-a="teile">Teilen</button>
   </header>
-  ${istZu()?`<div class="zu-band"><span>Abgschlosse, nur no zum Aaluege.</span><button data-a="neu">Neue Trip</button></div>`:''}`;
+  ${istZu()?`<div class="zu-band"><span>Abgeschlossen, nur noch zum Ansehen.</span><button data-a="neu">Neuer Trip</button></div>`:''}`;
 }
 function navHtml(){
-  const b=[['bar','Bar'],['verlauf','Verlauf'],['abr','Abrächnig'],['rang','Rangliste']];
+  const b=[['bar','Bar'],['verlauf','Verlauf'],['abr','Abrechnung'],['rang','Rangliste']];
   return `<nav class="nav"><div>${b.map(([k,t])=>`<button data-a="ansicht" data-v="${k}" class="${S.ansicht===k?'an':''}">${t}</button>`).join('')}</div></nav>`;
 }
 function kachel(k){
@@ -306,30 +306,30 @@ function kachel(k){
 function saldoHtml(){
   const id=ichId();if(!id)return'';
   const v=r2(saldi()[id]||0);
-  const txt=v>0.009?'Du überchunsch no':v<-0.009?'Du schuldisch no':'Du bisch quitt';
+  const txt=v>0.009?'Du bekommst noch':v<-0.009?'Du schuldest noch':'Du bist quitt';
   return `<section class="saldo">${txt}<b class="${Math.abs(v)<0.01?'neutral':''}">${esc(wg())} ${geld(Math.abs(v))}</b></section>`;
 }
 function barHtml(){
   return `${saldoHtml()}
   <div class="gross">${GROSS.map(kachel).join('')}</div>
   <div class="klein">${KLEIN.map(kachel).join('')}</div>
-  <button class="anders" data-a="erfasse" data-k="anders"><span class="plus">+</span> Öppis anders</button>`;
+  <button class="anders" data-a="erfasse" data-k="anders"><span class="plus">+</span> Etwas anderes</button>`;
 }
 function fuerText(e){
   const ids=e.fuer||[];
-  if(ids.length===1&&ids[0]===e.zahler)return 'sich sälber';
-  if(ids.length===personen().length&&personen().every(p=>ids.includes(p.id)))return 'alli';
+  if(ids.length===1&&ids[0]===e.zahler)return 'sich selbst';
+  if(ids.length===personen().length&&personen().every(p=>ids.includes(p.id)))return 'alle';
   return ids.map(pname).join(', ');
 }
 function zeilenTitel(e){
-  const n=e.kat==='anders'?(e.was||'Anders'):KAT[e.kat]?.n||e.kat;
+  const n=e.kat==='anders'?(e.was||'Anderes'):KAT[e.kat]?.n||e.kat;
   return `${istGetraenk(e)?anz(e.anzahl)+'× ':''}${esc(n)}`;
 }
 function quittungKopf(titel){
-  return `<div class="q-kopf"><b>Proleteferie</b><br>${titel}<br>Trip ${esc(S.info.name)} · ${esc(wg())}<br>${personen().length} Lüt · Code ${zeigCode(S.code)}</div><div class="q-strich"></div>`;
+  return `<div class="q-kopf"><b>Proleteferie</b><br>${titel}<br>Trip ${esc(S.info.name)} · ${esc(wg())}<br>${personen().length} Personen · Code ${zeigCode(S.code)}</div><div class="q-strich"></div>`;
 }
 function verlaufHtml(){
-  if(!S.ein.length)return `<div class="quittung">${quittungKopf('Verlauf')}<div class="q-leer">Na nüt iitreit.<br>Tipp uf es Getränk.</div></div>`;
+  if(!S.ein.length)return `<div class="quittung">${quittungKopf('Verlauf')}<div class="q-leer">Noch nichts eingetragen.<br>Tippe auf ein Getränk.</div></div>`;
   let html='',tag='',tot=0;
   for(const e of S.ein){
     const t=new Date(e.zeit).toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'});
@@ -338,32 +338,32 @@ function verlaufHtml(){
     const was=e.kat!=='anders'&&e.was?esc(e.was)+' · ':'';
     html+=`<button class="q-zeile" data-a="bearbeite" data-id="${e.id}"><span>${zeilenTitel(e)}</span><span>${geld(e.betrag)}</span><span class="q-sub">${was}${esc(pname(e.zahler))} für ${esc(fuerText(e))}</span></button>`;
   }
-  return `<div class="quittung">${quittungKopf('Verlauf')}${html}<div class="q-strich"></div><div class="q-total"><span>Total</span><span>${esc(wg())} ${geld(tot)}</span></div><div class="q-fuss">Prost &amp; merci</div></div>`;
+  return `<div class="quittung">${quittungKopf('Verlauf')}${html}<div class="q-strich"></div><div class="q-total"><span>Total</span><span>${esc(wg())} ${geld(tot)}</span></div><div class="q-fuss">Prost &amp; danke</div></div>`;
 }
 function abrHtml(){
   const s=saldi(),offen=ausgleich(s);
   const sal=personen().map(p=>{const v=r2(s[p.id]||0);return `<div class="q-zeile"><span>${esc(p.name)}</span><span class="${v<-0.009?'q-minus':'q-plus'}">${v>0.009?'+':v<-0.009?'−':''}${geld(Math.abs(v))}</span></div>`}).join('');
-  const off=offen.length?offen.map(z=>`<div class="q-zahlung"><span>${esc(pname(z.von))} → ${esc(pname(z.an))}</span><span>${geld(z.betrag)}</span>${istZu()?'':`<button data-a="zahlt" data-von="${z.von}" data-an="${z.an}" data-b="${z.betrag}">Isch zahlt</button>`}</div>`).join('')
-    :`<div class="quitt">${S.ein.length?'Alles quitt':'Na nüt z’abrächne'}</div>`;
+  const off=offen.length?offen.map(z=>`<div class="q-zahlung"><span>${esc(pname(z.von))} → ${esc(pname(z.an))}</span><span>${geld(z.betrag)}</span>${istZu()?'':`<button data-a="zahlt" data-von="${z.von}" data-an="${z.an}" data-b="${z.betrag}">Bezahlt</button>`}</div>`).join('')
+    :`<div class="quitt">${S.ein.length?'Alles quitt':'Noch nichts abzurechnen'}</div>`;
   const erl=S.zahl.length?`<div class="q-strich"></div><div class="q-tag">Erledigt</div>${S.zahl.map(z=>`<div class="q-erledigt"><s>${esc(pname(z.von))} → ${esc(pname(z.an))}</s><span>${geld(z.betrag)}</span>${istZu()?'<span></span>':`<button data-a="zahlungweg" data-id="${z.id}" aria-label="Rückgängig">×</button>`}</div>`).join('')}`:'';
-  return `<div class="quittung">${quittungKopf('Abrächnig')}
+  return `<div class="quittung">${quittungKopf('Abrechnung')}
     <div class="q-tag">Saldo</div>${sal}
     <div class="q-strich"></div><div class="q-tag">Wer zahlt wem</div>${off}${erl}
     <div class="q-strich"></div><div class="q-fuss">Zahlbar per Twint</div></div>
-    ${istZu()?`<button class="btn" data-a="ufmache">Trip wieder ufmache</button>`:`<button class="btn" data-a="abschluesse">Trip abschlüüsse</button>`}`;
+    ${istZu()?`<button class="btn" data-a="ufmache">Trip wieder öffnen</button>`:`<button class="btn" data-a="abschluesse">Trip abschliessen</button>`}`;
 }
 function rangHtml(){
   const {p,k}=statistik();
   const top=Object.entries(k).sort((a,b)=>b[1]-a[1])[0];
   let sieger='';
   if(top){const kat=top[0],K=KAT[kat];const name=kat.startsWith('a:')?kat.slice(2):K.n;const img=K?.img&&KAT[kat].g?`<img src="${K.img}" alt="">`:'<span></span>';
-    sieger=`<div class="abschnitt">Trip-Getränk</div><div class="sieger">${img}<div><div class="sn">${esc(name)}</div><div class="sz">${anz(top[1])}× bstellt</div></div></div>`}
+    sieger=`<div class="abschnitt">Trip-Getränk</div><div class="sieger">${img}<div><div class="sn">${esc(name)}</div><div class="sz">${anz(top[1])}× bestellt</div></div></div>`}
   const rang=personen().map(x=>({...x,...p[x.id]})).sort((a,b)=>b.drinks-a.drinks||b.usgae-a.usgae);
   const zeilen=rang.map((x,i)=>{const det=Object.entries(x.proKat||{}).sort((a,b)=>b[1]-a[1]).map(([n,v])=>`${anz(v)} ${esc(n)}`).join(' · ');
-    return `<div class="rang"><span class="rn">${i+1}</span><span class="rname">${esc(x.name)}</span><span class="rwert">${anz(x.drinks||0)}</span><span class="rdetail">${det||'no nüt trunke'} · usgä ${esc(wg())} ${geld(x.usgae||0)}</span></div>`}).join('');
+    return `<div class="rang"><span class="rn">${i+1}</span><span class="rname">${esc(x.name)}</span><span class="rwert">${anz(x.drinks||0)}</span><span class="rdetail">${det||'noch nichts getrunken'} · ausgegeben ${esc(wg())} ${geld(x.usgae||0)}</span></div>`}).join('');
   const alle=Object.entries(k).sort((a,b)=>b[1]-a[1]).map(([kat,v])=>`<span>${esc(kat.startsWith('a:')?kat.slice(2):KAT[kat].n)}</span><span>${anz(v)}×</span>`).join('');
-  if(!S.ein.length)return `<div class="abschnitt">Rangliste</div><p class="text">Sobald öppis iitreit isch, gits do d Rangliste.</p>`;
-  return `${sieger}<div class="abschnitt">Rangliste Getränk</div>${zeilen}${alle?`<div class="abschnitt">Alli Getränk</div><div class="getraenke">${alle}</div>`:''}`;
+  if(!S.ein.length)return `<div class="abschnitt">Rangliste</div><p class="text">Sobald etwas eingetragen ist, erscheint hier die Rangliste.</p>`;
+  return `${sieger}<div class="abschnitt">Rangliste Getränke</div>${zeilen}${alle?`<div class="abschnitt">Alle Getränke</div><div class="getraenke">${alle}</div>`:''}`;
 }
 
 /* ---------- Währungen ---------- */
@@ -381,14 +381,14 @@ function wgPicker(ziel,akt){
   const mehr=!WG_HAUPT.includes(akt);
   return `<div data-ziel="${ziel}" data-akt="${esc(akt)}">
     <div class="chips">${WG_HAUPT.map(w=>`<button class="chip dunkel ${w===akt?'an':''}" data-a="wg" data-w="${w}">${w}</button>`).join('')}<button class="chip dunkel ${mehr?'an':''}" data-a="wgmehr">${mehr?esc(akt):'Mehr …'}</button></div>
-    <div class="wg-box" hidden><input class="feld" data-wgsuche placeholder="Sueche: Land, Währung oder Code" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="wg-liste"></div></div>
+    <div class="wg-box" hidden><input class="feld" data-wgsuche placeholder="Suchen: Land, Währung oder Code" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="wg-liste"></div></div>
   </div>`;
 }
 function wgListe(box,q){
   q=(q||'').trim().toLowerCase();
   const akt=box.closest('[data-ziel]').dataset.akt;
   const l=wgAlle().filter(x=>!q||x.c.toLowerCase().includes(q)||x.n.toLowerCase().includes(q));
-  box.querySelector('.wg-liste').innerHTML=l.length?l.map(x=>`<button data-a="wg" data-w="${x.c}" class="${x.c===akt?'an':''}"><b>${x.c}</b><span>${esc(x.n)}</span></button>`).join(''):'<div class="leer">Nüt gfunde</div>';
+  box.querySelector('.wg-liste').innerHTML=l.length?l.map(x=>`<button data-a="wg" data-w="${x.c}" class="${x.c===akt?'an':''}"><b>${x.c}</b><span>${esc(x.n)}</span></button>`).join(''):'<div class="leer">Nichts gefunden</div>';
 }
 function wgWahl(el){
   const z=el.closest('[data-ziel]'),w=el.dataset.w;z.dataset.akt=w;
@@ -396,7 +396,7 @@ function wgWahl(el){
   const m=z.querySelector('[data-a="wgmehr"]');m.textContent=WG_HAUPT.includes(w)?'Mehr …':w;
   z.querySelector('.wg-box').hidden=true;
   if(z.dataset.ziel==='neu')F.waehrung=w;
-  else if(w!==S.info.waehrung)infoRef().update({waehrung:w}).then(()=>toast('Währig: '+w)).catch(fehler);
+  else if(w!==S.info.waehrung)infoRef().update({waehrung:w}).then(()=>toast('Währung: '+w)).catch(fehler);
 }
 function wgMehr(el){
   const z=el.closest('[data-ziel]'),box=z.querySelector('.wg-box');
@@ -416,18 +416,18 @@ function sheet(html,{fest=false,typ=''}={}){
   return o.firstElementChild;
 }
 function schliesse(){const o=S.sheet;if(!o)return;S.sheet=null;F=null;o.classList.remove('offen');setTimeout(()=>o.remove(),250);if(S.code&&S.info&&!ichId())setTimeout(()=>{if(!S.sheet)werBischDu()},260)}
-const kopfS=(t,zu=true)=>`<div class="s-kopf"><span class="s-titel">${t}</span>${zu?'<button class="s-zu" data-a="zu" aria-label="Schliesse">×</button>':''}</div>`;
+const kopfS=(t,zu=true)=>`<div class="s-kopf"><span class="s-titel">${t}</span>${zu?'<button class="s-zu" data-a="zu" aria-label="Schliessen">×</button>':''}</div>`;
 
 function werBischDu(){
-  const sh=sheet(`${kopfS('Wer bisch du?',false)}
-    <p class="text">Tipp uf din Name. Das Handy merkt sich das für dä Trip.</p>
+  const sh=sheet(`${kopfS('Wer bist du?',false)}
+    <p class="text">Tippe auf deinen Namen. Das Handy merkt sich das für diesen Trip.</p>
     <div class="chips" style="margin-top:16px">${personen().map(p=>`<button class="chip" data-a="ichbi" data-id="${p.id}">${esc(p.name)}</button>`).join('')}</div>
-    <span class="lab">Ich bi neu</span>
-    <div class="reihe"><input class="feld" id="neuname" placeholder="Din Name" autocomplete="off"><button class="rand-knopf" data-a="ichbineu">Dezue</button></div>
-    <button class="btn leise" data-a="menu">Anderi Trip</button>`,{fest:true,typ:'wer'});
+    <span class="lab">Ich bin neu</span>
+    <div class="reihe"><input class="feld" id="neuname" placeholder="Dein Name" autocomplete="off"><button class="rand-knopf" data-a="ichbineu">Hinzufügen</button></div>
+    <button class="btn leise" data-a="menu">Andere Trips</button>`,{fest:true,typ:'wer'});
 }
 async function ichBiNeu(){
-  const n=$('#neuname').value.trim();if(!n)return toast('Bitte en Name iigä');
+  const n=$('#neuname').value.trim();if(!n)return toast('Bitte einen Namen eingeben');
   const vorhanden=personen().find(p=>p.name.toLowerCase()===n.toLowerCase());
   if(vorhanden){ls.set('pf_ich_'+S.code,vorhanden.id);schliesse();render();return}
   const p={id:rid(6),name:n};
@@ -437,30 +437,30 @@ async function ichBiNeu(){
 function menu(){
   const t=S.info;
   sheet(`${kopfS('Trips')}
-    ${tripListe()||'<p class="text">Na kei Trips uf dem Handy.</p>'}
-    <button class="btn gelb" data-a="neu">Neue Trip mache</button>
-    <button class="btn" data-a="code">Code iigä</button>
-    ${t?`<span class="lab">Dä Trip: ${esc(t.name)}</span>
+    ${tripListe()||'<p class="text">Noch keine Trips auf diesem Handy.</p>'}
+    <button class="btn gelb" data-a="neu">Neuen Trip starten</button>
+    <button class="btn" data-a="code">Code eingeben</button>
+    ${t?`<span class="lab">Dieser Trip: ${esc(t.name)}</span>
     <div class="chips">${personen().map(p=>`<span class="chip ${p.id===ichId()?'an':''}">${esc(p.name)}</span>`).join('')}</div>
-    <div class="reihe" style="margin-top:10px"><input class="feld" id="personneu" placeholder="Wer isch no debii?" autocomplete="off"><button class="rand-knopf" data-a="persondezue">Dezue</button></div>
-    <span class="lab">Währig vom Trip</span>${wgPicker('trip',wg())}
-    ${ichId()?`<button class="btn leise" data-a="nichtich">Ich bi nöd ${esc(pname(ichId()))}</button>`:''}
-    <button class="btn leise" data-a="vergiss">Trip vo dem Handy entferne</button>`:''}`);
+    <div class="reihe" style="margin-top:10px"><input class="feld" id="personneu" placeholder="Wer ist noch dabei?" autocomplete="off"><button class="rand-knopf" data-a="persondezue">Hinzufügen</button></div>
+    <span class="lab">Währung des Trips</span>${wgPicker('trip',wg())}
+    ${ichId()?`<button class="btn leise" data-a="nichtich">Ich bin nicht ${esc(pname(ichId()))}</button>`:''}
+    <button class="btn leise" data-a="vergiss">Trip von diesem Handy entfernen</button>`:''}`);
 }
 function neuSheet(){
   F={waehrung:'CHF'};
-  sheet(`${kopfS('Neue Trip')}
-    <span class="lab">Wohi gaht’s?</span><input class="feld" id="tname" placeholder="z. B. Mallorca 2027" autocomplete="off">
+  sheet(`${kopfS('Neuer Trip')}
+    <span class="lab">Wohin geht’s?</span><input class="feld" id="tname" placeholder="z. B. Mallorca 2027" autocomplete="off">
     <span class="lab">Währung</span>
     ${wgPicker('neu','CHF')}
-    <span class="lab">Din Name</span><input class="feld" id="tich" placeholder="z. B. Jan" autocomplete="off" value="${esc(ls.get('pf_name','')||'')}">
-    <span class="lab">Wer isch no debii? (freiwillig, mit Komma)</span><input class="feld" id="tandere" placeholder="Marc, Luca, Sämi" autocomplete="off">
-    <p class="hinweis">Di andere chönd sich au sälber dezue tue, wenn sie de Link öffned.</p>
-    <button class="btn gelb" data-a="tripstarte">Trip starte</button>`,{typ:'neu'});
+    <span class="lab">Dein Name</span><input class="feld" id="tich" placeholder="z. B. Jan" autocomplete="off" value="${esc(ls.get('pf_name','')||'')}">
+    <span class="lab">Wer ist noch dabei? (freiwillig, mit Komma)</span><input class="feld" id="tandere" placeholder="Marc, Luca, Sämi" autocomplete="off">
+    <p class="hinweis">Die anderen können sich auch selbst hinzufügen, wenn sie den Link öffnen.</p>
+    <button class="btn gelb" data-a="tripstarte">Trip starten</button>`,{typ:'neu'});
 }
 async function tripStarte(){
   const name=$('#tname').value.trim(),ich=$('#tich').value.trim();
-  if(!name)return toast('Wie heisst dä Trip?');if(!ich)return toast('Bitte din Name iigä');
+  if(!name)return toast('Wie heisst der Trip?');if(!ich)return toast('Bitte deinen Namen eingeben');
   ls.set('pf_name',ich);
   const namen=[ich,...$('#tandere').value.split(/[,;\n]/).map(x=>x.trim()).filter(Boolean)];
   const pers=[];for(const n of namen)if(!pers.some(p=>p.name.toLowerCase()===n.toLowerCase()))pers.push({id:rid(6),name:n});
@@ -472,61 +472,61 @@ async function tripStarte(){
   schliesse();oeffne(code);setTimeout(teilen,300);
 }
 function codeSheet(){
-  sheet(`${kopfS('Code iigä')}
-    <p class="text">De Code hesch vo dene, wo de Trip gmacht händ.</p>
+  sheet(`${kopfS('Code eingeben')}
+    <p class="text">Den Code bekommst du von der Person, die den Trip erstellt hat.</p>
     <input class="feld code" id="codefeld" placeholder="ABC-123" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" style="margin-top:16px">
-    <button class="btn gelb" data-a="codeok">Mitmache</button>`,{typ:'code'});
+    <button class="btn gelb" data-a="codeok">Mitmachen</button>`,{typ:'code'});
   setTimeout(()=>$('#codefeld')?.focus(),300);
 }
 async function codeOk(){
   const c=normCode($('#codefeld').value);
-  if(!gueltig(c))return toast('De Code hät 6 Zeiche, z. B. K7Q-M2X');
-  try{const d=await fb.db.doc(`${pfad(c)}/info/trip`).get();if(!d.exists)return toast('Kein Trip mit dem Code');merkTrip(c,d.data().name,d.data().status)}catch(e){return fehler(e)}
+  if(!gueltig(c))return toast('Der Code hat 6 Zeichen, z. B. K7Q-M2X');
+  try{const d=await fb.db.doc(`${pfad(c)}/info/trip`).get();if(!d.exists)return toast('Kein Trip mit diesem Code');merkTrip(c,d.data().name,d.data().status)}catch(e){return fehler(e)}
   schliesse();oeffne(c);
 }
 function teilen(){
   if(!S.code)return;
   const url=window.APP_URL+'?t='+S.code;
-  sheet(`${kopfS('Teile')}
-    <p class="text">Schick de Link i d Gruppe. Wer ihn öffnet, isch debii. Oder de Code iigä:</p>
+  sheet(`${kopfS('Teilen')}
+    <p class="text">Schick den Link in die Gruppe. Wer ihn öffnet, ist dabei. Oder den Code eingeben:</p>
     <div class="grosscode">${zeigCode(S.code)}</div>
     <div class="link">${esc(url)}</div>
-    <button class="btn gelb" data-a="linkteile">Link schicke</button>
-    <button class="btn" data-a="linkkopiere">Link kopiere</button>`,{typ:'teile'});
+    <button class="btn gelb" data-a="linkteile">Link senden</button>
+    <button class="btn" data-a="linkkopiere">Link kopieren</button>`,{typ:'teile'});
 }
 async function linkTeile(kopiere){
   const url=window.APP_URL+'?t='+S.code,text=`Proleteferie: ${S.info?.name||'Trip'} (Code ${zeigCode(S.code)})`;
   if(!kopiere&&navigator.share){try{await navigator.share({title:'Proleteferie',text,url});return}catch(e){if(e.name==='AbortError')return}}
-  try{await navigator.clipboard.writeText(url);toast('Link kopiert')}catch{prompt('Link kopiere:',url)}
+  try{await navigator.clipboard.writeText(url);toast('Link kopiert')}catch{prompt('Link kopieren:',url)}
 }
 
 /* ---------- Erfassen ---------- */
 function erfasse(kat,e){
-  if(istZu())return toast('De Trip isch abgschlosse');
+  if(istZu())return toast('Der Trip ist abgeschlossen');
   const ich=ichId();if(!ich)return werBischDu();
   const K=KAT[kat],alle=personen().map(p=>p.id);
   F=e?{id:e.id,kat,was:e.was||'',anzahl:e.anzahl||1,manuell:true,modus:'tot',preis:String(e.betrag),zahler:e.zahler,fuer:[...e.fuer],getraenk:istGetraenk(e),zeit:e.zeit}
      :{kat,was:'',anzahl:alle.length,manuell:false,modus:'stk',preis:'',zahler:ich,fuer:alle,getraenk:true};
   if(!e){const p=S.info.preise?.[kat];if(K.g&&p)F.preis=String(p)}
   if(!K.g&&kat!=='anders')F.modus='tot';
-  const bild=K.img?`<div class="s-bild"><img src="${K.img}" alt="" onerror="this.remove()"><span class="s-titel">${esc(K.n)}</span><button class="s-zu" data-a="zu" aria-label="Schliesse">×</button></div>`:kopfS(esc(K.n));
+  const bild=K.img?`<div class="s-bild"><img src="${K.img}" alt="" onerror="this.remove()"><span class="s-titel">${esc(K.n)}</span><button class="s-zu" data-a="zu" aria-label="Schliessen">×</button></div>`:kopfS(esc(K.n));
   sheet(`${bild}
-    ${kat==='anders'?`<span class="lab">Was isch es?</span><input class="feld" id="f-was" placeholder="${esc(K.bsp)}" autocomplete="off" value="${esc(F.was)}">
-      <div class="chips" style="margin-top:8px"><button class="chip dunkel" data-a="f-art" data-g="1">Getränk</button><button class="chip dunkel" data-a="f-art" data-g="0">Öppis anders</button></div>`
+    ${kat==='anders'?`<span class="lab">Was ist es?</span><input class="feld" id="f-was" placeholder="${esc(K.bsp)}" autocomplete="off" value="${esc(F.was)}">
+      <div class="chips" style="margin-top:8px"><button class="chip dunkel" data-a="f-art" data-g="1">Getränk</button><button class="chip dunkel" data-a="f-art" data-g="0">Etwas anderes</button></div>`
      :`<span class="lab">Was genau? (freiwillig)</span><input class="feld" id="f-was" placeholder="${esc(K.bsp)}" autocomplete="off" value="${esc(F.was)}">`}
-    <div id="f-anzblock"><span class="lab">Wieviel?</span>
-      <div class="stepper"><button data-a="f-minus" aria-label="Weniger">−</button><span class="wert" id="f-anz"></span><button data-a="f-plus" aria-label="Meh">+</button></div></div>
-    <span class="lab" id="f-preislab">Priis</span>
+    <div id="f-anzblock"><span class="lab">Wie viele?</span>
+      <div class="stepper"><button data-a="f-minus" aria-label="Weniger">−</button><span class="wert" id="f-anz"></span><button data-a="f-plus" aria-label="Mehr">+</button></div></div>
+    <span class="lab" id="f-preislab">Preis</span>
     <div class="seg" id="f-seg"><button data-a="f-modus" data-m="stk">Pro Stück</button><button data-a="f-modus" data-m="tot">Total</button></div>
     <label class="preis"><span>${esc(wg())}</span><input id="f-preis" inputmode="decimal" placeholder="0.00" value="${esc(F.preis)}" autocomplete="off"></label>
     <p class="hinweis" id="f-total"></p>
-    <span class="lab">Wer hät zahlt?</span>
+    <span class="lab">Wer hat bezahlt?</span>
     <div class="chips" id="f-zahler">${personen().map(p=>`<button class="chip" data-a="f-zahler" data-id="${p.id}">${esc(p.name)}</button>`).join('')}</div>
     <span class="lab">Für wen?</span>
-    <div class="chips" id="f-fuer"><button class="chip dunkel" data-a="f-alli">Alli</button><button class="chip dunkel" data-a="f-nurich">Nur für mich</button>${personen().map(p=>`<button class="chip" data-a="f-fuer" data-id="${p.id}">${esc(p.name)}</button>`).join('')}</div>
+    <div class="chips" id="f-fuer"><button class="chip dunkel" data-a="f-alli">Alle</button><button class="chip dunkel" data-a="f-nurich">Nur für mich</button>${personen().map(p=>`<button class="chip" data-a="f-fuer" data-id="${p.id}">${esc(p.name)}</button>`).join('')}</div>
     <p class="hinweis" id="f-nurichtext"></p>
-    <button class="btn gelb" data-a="f-speichere">${e?'Speichere':'Iitrage'}</button>
-    ${e?'<button class="btn warn" data-a="f-loesche">Lösche</button>':''}`,{typ:'form'});
+    <button class="btn gelb" data-a="f-speichere">${e?'Speichern':'Eintragen'}</button>
+    ${e?'<button class="btn warn" data-a="f-loesche">Löschen</button>':''}`,{typ:'form'});
   $('#f-was').addEventListener('input',ev=>{F.was=ev.target.value;if(F.kat==='anders'&&!F.id){const p=S.info.preise?.['a:'+F.was.trim().toLowerCase()];if(p&&!F.preisGetippt){F.preis=String(p);$('#f-preis').value=F.preis;formSync()}}});
   $('#f-preis').addEventListener('input',ev=>{F.preis=ev.target.value;F.preisGetippt=true;formSync()});
   formSync();
@@ -540,7 +540,7 @@ function formSync(){
   $('#f-anzblock').style.display=g?'':'none';
   $('#f-seg').style.display=g?'':'none';
   $('#f-anz').textContent=F.anzahl;
-  $('#f-preislab').textContent=g?'Priis':'Betrag total';
+  $('#f-preislab').textContent=g?'Preis':'Betrag total';
   document.querySelectorAll('#f-seg button').forEach(b=>b.classList.toggle('an',b.dataset.m===F.modus));
   document.querySelectorAll('[data-a="f-art"]').forEach(b=>b.classList.toggle('an',(b.dataset.g==='1')===!!F.getraenk));
   document.querySelectorAll('#f-zahler .chip').forEach(b=>b.classList.toggle('an',b.dataset.id===F.zahler));
@@ -548,7 +548,7 @@ function formSync(){
   const alle=personen().length&&F.fuer.length===personen().length,nurich=F.fuer.length===1&&F.fuer[0]===F.zahler&&F.zahler===ichId();
   document.querySelector('[data-a="f-alli"]').classList.toggle('an',alle);
   document.querySelector('[data-a="f-nurich"]').classList.toggle('an',nurich);
-  $('#f-nurichtext').textContent=nurich?'Zählt nur für d Rangliste, niemer schuldet dir öppis.':'';
+  $('#f-nurichtext').textContent=nurich?'Zählt nur für die Rangliste, niemand schuldet dir etwas.':'';
   const t=fTotal(),n=F.fuer.length;
   $('#f-total').innerHTML=t>0?`Total <b>${esc(wg())} ${geld(t)}</b>${n>1?` · ${geld(t/n)} pro Person`:''}`:'';
 }
@@ -567,20 +567,20 @@ function formKlick(a,el){
 }
 function speichere(){
   const g=fGetraenk(),betrag=r2(fTotal());
-  if(F.kat==='anders'&&!F.was.trim())return toast('Was isch es?');
-  if(!(betrag>0))return toast('Bitte en Priis iigä');
-  if(!F.zahler)return toast('Wer hät zahlt?');
-  if(!F.fuer.length)return toast('Für wen isch es?');
+  if(F.kat==='anders'&&!F.was.trim())return toast('Was ist es?');
+  if(!(betrag>0))return toast('Bitte einen Preis eingeben');
+  if(!F.zahler)return toast('Wer hat bezahlt?');
+  if(!F.fuer.length)return toast('Für wen ist es?');
   const doc={kat:F.kat,was:F.was.trim(),anzahl:g?F.anzahl:1,betrag,zahler:F.zahler,fuer:F.fuer,getraenk:g,zeit:F.zeit||Date.now(),von:ichId(),geaendert:Date.now()};
   const col=fb.db.collection(`${pfad()}/eintraege`);
   (F.id?col.doc(F.id).set(doc):col.add(doc)).catch(fehler);
   if(g&&doc.anzahl>0){const key=F.kat==='anders'?'a:'+doc.was.toLowerCase():F.kat;infoRef().update({['preise.'+key]:r2(betrag/doc.anzahl)}).catch(()=>{})}
-  toast(F.id?'Gspeicheret':`${g?doc.anzahl+'× ':''}${F.kat==='anders'?doc.was:KAT[F.kat].n} iitreit`);
+  toast(F.id?'Gespeichert':`${g?doc.anzahl+'× ':''}${F.kat==='anders'?doc.was:KAT[F.kat].n} eingetragen`);
   schliesse();
 }
 function loesche(){
-  if(!confirm('Dä Iitrag lösche?'))return;
-  fb.db.doc(`${pfad()}/eintraege/${F.id}`).delete().catch(fehler);toast('Glöscht');schliesse();
+  if(!confirm('Diesen Eintrag löschen?'))return;
+  fb.db.doc(`${pfad()}/eintraege/${F.id}`).delete().catch(fehler);toast('Gelöscht');schliesse();
 }
 
 /* ---------- Klicks ---------- */
@@ -591,7 +591,7 @@ document.addEventListener('click',e=>{
     case 'zu':schliesse();break;
     case 'ansicht':S.ansicht=el.dataset.v;render();scrollTo(0,0);break;
     case 'erfasse':erfasse(el.dataset.k);break;
-    case 'bearbeite':{const x=S.ein.find(y=>y.id===el.dataset.id);if(x){if(istZu())return toast('De Trip isch abgschlosse');erfasse(x.kat,x)}break}
+    case 'bearbeite':{const x=S.ein.find(y=>y.id===el.dataset.id);if(x){if(istZu())return toast('Der Trip ist abgeschlossen');erfasse(x.kat,x)}break}
     case 'teile':teilen();break;
     case 'linkteile':linkTeile(false);break;
     case 'linkkopiere':linkTeile(true);break;
@@ -606,12 +606,12 @@ document.addEventListener('click',e=>{
     case 'ichbi':ls.set('pf_ich_'+S.code,el.dataset.id);schliesse();render();break;
     case 'ichbineu':ichBiNeu();break;
     case 'nichtich':ls.del('pf_ich_'+S.code);schliesse();break;
-    case 'persondezue':{const n=$('#personneu').value.trim();if(!n)return;if(personen().some(p=>p.name.toLowerCase()===n.toLowerCase()))return toast(n+' isch scho debii');
-      infoRef().update({personen:firebase.firestore.FieldValue.arrayUnion({id:rid(6),name:n})}).catch(fehler);toast(n+' isch jetzt debii');schliesse();break}
-    case 'vergiss':if(confirm('Trip vo dem Handy entferne? Für di andere bliibt er.')){const c=S.code;schliesse();vergissTrip(c);oeffne(null)}break;
-    case 'zahlt':fb.db.collection(`${pfad()}/zahlungen`).add({von:el.dataset.von,an:el.dataset.an,betrag:zahl(el.dataset.b),zeit:Date.now(),erfasstVon:ichId()}).catch(fehler);toast('Abghakt');break;
+    case 'persondezue':{const n=$('#personneu').value.trim();if(!n)return;if(personen().some(p=>p.name.toLowerCase()===n.toLowerCase()))return toast(n+' ist schon dabei');
+      infoRef().update({personen:firebase.firestore.FieldValue.arrayUnion({id:rid(6),name:n})}).catch(fehler);toast(n+' ist jetzt dabei');schliesse();break}
+    case 'vergiss':if(confirm('Trip von diesem Handy entfernen? Für die anderen bleibt er.')){const c=S.code;schliesse();vergissTrip(c);oeffne(null)}break;
+    case 'zahlt':fb.db.collection(`${pfad()}/zahlungen`).add({von:el.dataset.von,an:el.dataset.an,betrag:zahl(el.dataset.b),zeit:Date.now(),erfasstVon:ichId()}).catch(fehler);toast('Abgehakt');break;
     case 'zahlungweg':fb.db.doc(`${pfad()}/zahlungen/${el.dataset.id}`).delete().catch(fehler);break;
-    case 'abschluesse':if(confirm(`Trip «${S.info.name}» abschlüüsse? Er chunnt is Archiv und cha wieder ufgmacht werde.`))infoRef().update({status:'zu',abgeschlossen:Date.now()}).then(()=>toast('Trip abgschlosse')).catch(fehler);break;
+    case 'abschluesse':if(confirm(`Trip «${S.info.name}» abschliessen? Er kommt ins Archiv und kann wieder geöffnet werden.`))infoRef().update({status:'zu',abgeschlossen:Date.now()}).then(()=>toast('Trip abgeschlossen')).catch(fehler);break;
     case 'ufmache':infoRef().update({status:'offen'}).catch(fehler);break;
   }
 });
@@ -623,7 +623,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const id=e.tar
   const q=new URLSearchParams(location.search),t=normCode(q.get('t'));
   if(gueltig(t)){merkTrip(t);ls.set('pf_aktiv',t);history.replaceState(null,'',location.pathname)}
   render();
-  try{await ladeFirebase()}catch(e){$('#app').innerHTML='<div class="laden">Kei Verbindig. Probier’s nomol.</div>';return}
+  try{await ladeFirebase()}catch(e){$('#app').innerHTML='<div class="laden">Keine Verbindung. Versuch es nochmals.</div>';return}
   oeffne(ls.get('pf_aktiv'));
 })();
 </script>
