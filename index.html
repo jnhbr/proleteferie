@@ -2,7 +2,7 @@
 <html lang="de-CH">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Proleteferie</title>
 <meta name="theme-color" content="#0a0a09">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -19,7 +19,9 @@
 :root{--grund:#0a0a09;--flaeche:#131311;--linie:#2a2925;--text:#f2efe6;--grau:#8c887c;--gelb:#fff139;--papier:#f1ede1;--tinte:#1c1b18;--tinte2:#6b665a;--rot:#c9442f;
 --kopf:'Big Shoulders Display',Impact,sans-serif;--fliess:Archivo,system-ui,sans-serif;--mono:'IBM Plex Mono',ui-monospace,monospace}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html,body{background:var(--grund);color:var(--text)}
+html,body{background:var(--grund);color:var(--text);touch-action:manipulation;-webkit-text-size-adjust:100%}
+*{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+input,textarea,select{font-size:max(16px,1em)}
 body{font:400 16px/1.4 var(--fliess);-webkit-font-smoothing:antialiased;min-height:100vh}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 input{font:inherit}
@@ -819,6 +821,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const id=e.tar
   try{await ladeFirebase()}catch(e){$('#app').innerHTML='<div class="laden">Keine Verbindung. Versuch es nochmals.</div>';return}
   oeffne(ls.get('pf_aktiv'));
 })();
+document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});
 </script>
 </body>
 </html>
