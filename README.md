@@ -10,6 +10,13 @@ Live: https://jnhbr.github.io/proleteferie/ · Repo: `jnhbr/proleteferie` (GitHu
 - **Abrechnung** (Quittung): Saldo, wenigste Zahlungen «wer → wem», abhaken, Trip abschliessen / wieder öffnen
 - **Rangliste**: Trip-Getränk, Getränke pro Person, Usgä pro Person
 - Währung pro Trip: CHF, EUR, GBP, USD direkt, alle übrigen (Intl, 159) unter «Mehr …» mit Suche; im Trip-Menü änderbar
+- **Schneller erfassen**: Hinweis nach dem Eintragen mit «Rückgängig» und «Nochmals», «Dran wäre: …» (wer am meisten schuldet), Schnellwahl bei «Etwas anderes» aus früheren Einträgen
+- **Ungleich teilen**: Anteile pro Person (bei Unterkunft «Nächte»), gespeichert als `anteile:{id:gewicht}`
+- **Bierkapitän**: Biergrösse 0,33 / 0,5 l (`groesse`, `liter`), Preis pro Grösse gemerkt (`preise.bier33cl`/`bier50cl`), eigene Liter-Rangliste
+- **Abrechnung**: Text für die Gruppe (Teilen-Menü), bei Fremdwährung ≈ CHF (Frankfurter/EZB `api.frankfurter.dev/v1`, Tageskurs; beim Abschliessen fest in `kursCHF`)
+- **Trip-Rückblick**: Bild 1080×1350 (Canvas) mit Trip-König, Lieblingsgetränk, Bierkapitän, teuerster Runde, Total; erscheint beim Abschliessen, sonst in der Rangliste
+- **Verlauf**: Tag wechselt um 6 Uhr (Nacht zählt zum Abend); Offline-Hinweis oben
+- QR-Code im Teilen-Fenster (qrcode-generator von jsDelivr)
 - Teilen per Link `?t=CODE` oder 6-stelligen Code; kein Login, man tippt auf seinen Namen
 
 ## Technik

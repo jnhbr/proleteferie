@@ -163,8 +163,22 @@ button.q-zeile:active{background:rgba(0,0,0,.06)}
 .link{font:400 13px var(--mono);color:var(--grau);text-align:center;word-break:break-all}
 .text{color:#bdb8aa;font-size:15px;margin-top:10px}
 
-.toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);z-index:40;background:var(--text);color:var(--grund);font:600 14px var(--fliess);padding:12px 16px;max-width:90vw;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:14px;background:var(--text);color:var(--grund);font:600 14px var(--fliess);padding:12px 16px;max-width:92vw;width:max-content;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.aktiv{pointer-events:auto}
+.toast button{font:700 14px var(--fliess);color:var(--grund);text-decoration:underline;text-underline-offset:3px;white-space:nowrap;padding:4px 0}
 .toast.da{opacity:1}
+.offline{margin-top:10px;padding:8px 12px;border:1px solid var(--gelb);color:var(--gelb);font:600 12px var(--mono);letter-spacing:.04em}
+.anteil{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:6px 0;border-bottom:1px solid var(--linie)}
+.anteil .betr{font:400 13px var(--mono);color:var(--grau);min-width:70px;text-align:right}
+.mini{display:grid;grid-template-columns:40px 40px 40px;border:1px solid var(--linie)}
+.mini button{height:38px;font:400 22px/1 var(--fliess)}
+.mini span{display:flex;align-items:center;justify-content:center;font:800 22px var(--kopf);border-left:1px solid var(--linie);border-right:1px solid var(--linie)}
+.dran button{color:var(--gelb);font:600 13px var(--mono);text-decoration:underline;text-underline-offset:3px}
+.qr{width:190px;margin:18px auto 0;background:var(--papier);padding:10px;min-height:190px}
+.qr svg{display:block;width:100%;height:auto}
+.q-chf{grid-column:1/-1;font-size:12px;color:var(--tinte2);margin-top:-4px}
+.rb-bild{display:block;width:100%;margin-top:14px;border:1px solid var(--linie)}
+a.btn{color:var(--text);text-decoration:none}
 .laden{padding:80px 0;text-align:center;color:var(--grau);font-family:var(--mono)}
 </style>
 </head>
@@ -183,6 +197,7 @@ const KAT={
   anders:{n:'Anderes',g:0,img:null,bsp:'z. B. Shots, Eintritt, Glace'}
 };
 const GROSS=['bier','gin','espresso','aperol'],KLEIN=['uber','essen','unterkunft'];
+const FEHLT=new Set();
 const ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const S={code:null,info:null,ein:[],zahl:[],ansicht:'bar',sheet:null};
 const fb={db:null,unsub:[]};
@@ -209,7 +224,12 @@ const pname=id=>personen().find(p=>p.id===id)?.name||'?';
 const ichId=()=>{const id=ls.get('pf_ich_'+S.code);return personen().some(p=>p.id===id)?id:null};
 const istZu=()=>S.info?.status==='zu';
 const pfad=c=>`proleteferie/${c||S.code}`;
-let tt;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('da');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('da'),2600)}
+let tt,tAkt=[];
+function toast(t,akt=[]){const e=$('#toast');tAkt=akt;e.innerHTML=`<span>${esc(t)}</span>${akt.map((a,i)=>`<button data-ti="${i}">${esc(a[0])}</button>`).join('')}`;e.classList.toggle('aktiv',akt.length>0);e.classList.add('da');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('da','aktiv'),akt.length?5500:2600)}
+$('#toast').addEventListener('click',e=>{const b=e.target.closest('[data-ti]');if(!b)return;const a=tAkt[+b.dataset.ti];$('#toast').classList.remove('da','aktiv');clearTimeout(tt);a&&a[1]()});
+const anteilVon=(e,id)=>{const f=e.fuer||[];if(!f.includes(id))return 0;if(e.anteile){const sum=f.reduce((a,x)=>a+(e.anteile[x]??1),0);return sum?(e.anteile[id]??1)/sum:0}return 1/f.length};
+const tagVon=z=>new Date(z-6*3600e3);
+const GROESSEN=[0.33,0.5];
 const fehler=e=>toast('Hat nicht geklappt: '+(e?.code||e?.message||e));
 
 /* ---------- Firebase ---------- */
@@ -231,7 +251,7 @@ function oeffne(code){
     if(!d.exists){if(!d.metadata.fromCache){toast('Diesen Trip gibt es nicht mehr');vergissTrip(code);oeffne(null)}return}
     S.info=d.data();merkTrip(code,S.info.name,S.info.status);render();
   },fehler));
-  fb.unsub.push(fb.db.collection(`${pfad(code)}/eintraege`).onSnapshot(q=>{S.ein=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.zeit-a.zeit);render()},fehler));
+  fb.unsub.push(fb.db.collection(`${pfad(code)}/eintraege`).onSnapshot({includeMetadataChanges:true},q=>{if(q.metadata.hasPendingWrites){if(!S.pendSeit){S.pendSeit=Date.now();setTimeout(()=>S.code&&render(),3200)}}else S.pendSeit=0;S.ein=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.zeit-a.zeit);render()},fehler));
   fb.unsub.push(fb.db.collection(`${pfad(code)}/zahlungen`).onSnapshot(q=>{S.zahl=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.zeit-a.zeit);render()},fehler));
 }
 const infoRef=()=>fb.db.doc(`${pfad()}/info/trip`);
@@ -239,7 +259,7 @@ const infoRef=()=>fb.db.doc(`${pfad()}/info/trip`);
 /* ---------- Rechnen ---------- */
 function saldi(){
   const s={};personen().forEach(p=>s[p.id]=0);
-  for(const e of S.ein){const n=e.fuer?.length;if(!n)continue;s[e.zahler]=(s[e.zahler]||0)+e.betrag;e.fuer.forEach(f=>s[f]=(s[f]||0)-e.betrag/n)}
+  for(const e of S.ein){if(!e.fuer?.length)continue;s[e.zahler]=(s[e.zahler]||0)+e.betrag;e.fuer.forEach(f=>s[f]=(s[f]||0)-e.betrag*anteilVon(e,f))}
   for(const z of S.zahl){s[z.von]=(s[z.von]||0)+z.betrag;s[z.an]=(s[z.an]||0)-z.betrag}
   return s;
 }
@@ -253,11 +273,11 @@ function ausgleich(s){
 }
 const istGetraenk=e=>e.getraenk??!!KAT[e.kat]?.g;
 function statistik(){
-  const p={},k={};personen().forEach(x=>p[x.id]={drinks:0,usgae:0,proKat:{}});
+  const p={},k={},leer=()=>({drinks:0,usgae:0,liter:0,proKat:{}});personen().forEach(x=>p[x.id]=leer());
   for(const e of S.ein){
-    const n=e.fuer?.length;if(!n)continue;
+    if(!e.fuer?.length)continue;
     const key=e.kat==='anders'?(e.was||'Anderes'):KAT[e.kat]?.n||e.kat;
-    for(const f of e.fuer){p[f]=p[f]||{drinks:0,usgae:0,proKat:{}};p[f].usgae+=e.betrag/n;if(istGetraenk(e)){p[f].drinks+=e.anzahl/n;p[f].proKat[key]=(p[f].proKat[key]||0)+e.anzahl/n}}
+    for(const f of e.fuer){const a=anteilVon(e,f);p[f]=p[f]||leer();p[f].usgae+=e.betrag*a;p[f].liter+=(e.liter||0)*a;if(istGetraenk(e)){p[f].drinks+=e.anzahl*a;p[f].proKat[key]=(p[f].proKat[key]||0)+e.anzahl*a}}
     if(istGetraenk(e))k[e.kat==='anders'?'a:'+key:e.kat]=(k[e.kat==='anders'?'a:'+key:e.kat]||0)+e.anzahl;
   }
   return{p,k};
@@ -292,6 +312,7 @@ function kopfHtml(){
     <button class="trip" data-a="menu"><span class="ueber">Trip · ${esc(wg())}</span><span class="tname">${esc(S.info.name)}</span></button>
     <button class="rand-knopf" data-a="teile">Teilen</button>
   </header>
+  ${!navigator.onLine?'<div class="offline">Offline · Einträge werden gespeichert und später abgeglichen</div>':S.pendSeit&&Date.now()-S.pendSeit>3000?'<div class="offline">Wird abgeglichen …</div>':''}
   ${istZu()?`<div class="zu-band"><span>Abgeschlossen, nur noch zum Ansehen.</span><button data-a="neu">Neuer Trip</button></div>`:''}`;
 }
 function navHtml(){
@@ -301,7 +322,8 @@ function navHtml(){
 function kachel(k){
   const K=KAT[k],z=katZahl(k);
   const info=K.g?(z.a?`${anz(z.a)}×`:''):(z.b?`${geld(z.b)}`:'');
-  return `<button class="kachel" data-a="erfasse" data-k="${k}"><img src="${K.img}" alt="" onerror="this.parentNode.classList.add('ohnebild');this.remove()"><span class="kn">${esc(K.n)}</span>${info?`<span class="kz">${info}</span>`:''}</button>`;
+  const fehlt=FEHLT.has(k);
+  return `<button class="kachel${fehlt?' ohnebild':''}" data-a="erfasse" data-k="${k}">${fehlt?'':`<img src="${K.img}" alt="" onerror="FEHLT.add('${k}');this.parentNode.classList.add('ohnebild');this.remove()">`}<span class="kn">${esc(K.n)}</span>${info?`<span class="kz">${info}</span>`:''}</button>`;
 }
 function saldoHtml(){
   const id=ichId();if(!id)return'';
@@ -318,12 +340,13 @@ function barHtml(){
 function fuerText(e){
   const ids=e.fuer||[];
   if(ids.length===1&&ids[0]===e.zahler)return 'sich selbst';
+  if(e.anteile&&ids.some(id=>(e.anteile[id]??1)!==1))return ids.map(id=>pname(id)+((e.anteile[id]??1)!==1?' ×'+anz(e.anteile[id]):'')).join(', ');
   if(ids.length===personen().length&&personen().every(p=>ids.includes(p.id)))return 'alle';
   return ids.map(pname).join(', ');
 }
 function zeilenTitel(e){
   const n=e.kat==='anders'?(e.was||'Anderes'):KAT[e.kat]?.n||e.kat;
-  return `${istGetraenk(e)?anz(e.anzahl)+'× ':''}${esc(n)}`;
+  return `${istGetraenk(e)?anz(e.anzahl)+'× ':''}${esc(n)}${e.groesse?' '+String(e.groesse).replace('.',',')+' l':''}`;
 }
 function quittungKopf(titel){
   return `<div class="q-kopf"><b>Proleteferie</b><br>${titel}<br>Trip ${esc(S.info.name)} · ${esc(wg())}<br>${personen().length} Personen · Code ${zeigCode(S.code)}</div><div class="q-strich"></div>`;
@@ -332,7 +355,7 @@ function verlaufHtml(){
   if(!S.ein.length)return `<div class="quittung">${quittungKopf('Verlauf')}<div class="q-leer">Noch nichts eingetragen.<br>Tippe auf ein Getränk.</div></div>`;
   let html='',tag='',tot=0;
   for(const e of S.ein){
-    const t=new Date(e.zeit).toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'});
+    const t=tagVon(e.zeit).toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'});
     if(t!==tag){html+=`<div class="q-tag">${esc(t)}</div>`;tag=t}
     tot+=e.betrag;
     const was=e.kat!=='anders'&&e.was?esc(e.was)+' · ':'';
@@ -343,13 +366,15 @@ function verlaufHtml(){
 function abrHtml(){
   const s=saldi(),offen=ausgleich(s);
   const sal=personen().map(p=>{const v=r2(s[p.id]||0);return `<div class="q-zeile"><span>${esc(p.name)}</span><span class="${v<-0.009?'q-minus':'q-plus'}">${v>0.009?'+':v<-0.009?'−':''}${geld(Math.abs(v))}</span></div>`}).join('');
-  const off=offen.length?offen.map(z=>`<div class="q-zahlung"><span>${esc(pname(z.von))} → ${esc(pname(z.an))}</span><span>${geld(z.betrag)}</span>${istZu()?'':`<button data-a="zahlt" data-von="${z.von}" data-an="${z.an}" data-b="${z.betrag}">Bezahlt</button>`}</div>`).join('')
+  const kurs=kursCHF();
+  const off=offen.length?offen.map(z=>`<div class="q-zahlung"><span>${esc(pname(z.von))} → ${esc(pname(z.an))}</span><span>${geld(z.betrag)}</span>${kurs?`<span class="q-chf">≈ CHF ${geld(z.betrag*kurs.r)}</span>`:''}${istZu()?'':`<button data-a="zahlt" data-von="${z.von}" data-an="${z.an}" data-b="${z.betrag}">Bezahlt</button>`}</div>`).join('')
     :`<div class="quitt">${S.ein.length?'Alles quitt':'Noch nichts abzurechnen'}</div>`;
   const erl=S.zahl.length?`<div class="q-strich"></div><div class="q-tag">Erledigt</div>${S.zahl.map(z=>`<div class="q-erledigt"><s>${esc(pname(z.von))} → ${esc(pname(z.an))}</s><span>${geld(z.betrag)}</span>${istZu()?'<span></span>':`<button data-a="zahlungweg" data-id="${z.id}" aria-label="Rückgängig">×</button>`}</div>`).join('')}`:'';
   return `<div class="quittung">${quittungKopf('Abrechnung')}
     <div class="q-tag">Saldo</div>${sal}
     <div class="q-strich"></div><div class="q-tag">Wer zahlt wem</div>${off}${erl}
-    <div class="q-strich"></div><div class="q-fuss">Zahlbar per Twint</div></div>
+    <div class="q-strich"></div>${kurs?`<div class="q-fuss" style="margin:0 0 6px;letter-spacing:0">1 ${esc(wg())} = ${kurs.r.toLocaleString('de-CH',{maximumSignificantDigits:4})} CHF · ${kurs.fix?'fest beim Abschluss':'Tageskurs'} ${esc(kurs.datum)}</div>`:''}<div class="q-fuss">Zahlbar per Twint</div></div>
+    ${S.ein.length?'<button class="btn gelb" data-a="abrteilen">Abrechnung in die Gruppe</button>':''}
     ${istZu()?`<button class="btn" data-a="ufmache">Trip wieder öffnen</button>`:`<button class="btn" data-a="abschluesse">Trip abschliessen</button>`}`;
 }
 function rangHtml(){
@@ -363,7 +388,92 @@ function rangHtml(){
     return `<div class="rang"><span class="rn">${i+1}</span><span class="rname">${esc(x.name)}</span><span class="rwert">${anz(x.drinks||0)}</span><span class="rdetail">${det||'noch nichts getrunken'} · ausgegeben ${esc(wg())} ${geld(x.usgae||0)}</span></div>`}).join('');
   const alle=Object.entries(k).sort((a,b)=>b[1]-a[1]).map(([kat,v])=>`<span>${esc(kat.startsWith('a:')?kat.slice(2):KAT[kat].n)}</span><span>${anz(v)}×</span>`).join('');
   if(!S.ein.length)return `<div class="abschnitt">Rangliste</div><p class="text">Sobald etwas eingetragen ist, erscheint hier die Rangliste.</p>`;
-  return `${sieger}<div class="abschnitt">Rangliste Getränke</div>${zeilen}${alle?`<div class="abschnitt">Alle Getränke</div><div class="getraenke">${alle}</div>`:''}`;
+  const kap=personen().map(x=>({...x,l:p[x.id]?.liter||0})).filter(x=>x.l>0).sort((a,b)=>b.l-a.l);
+  const kapHtml=kap.length?`<div class="abschnitt">Bierkapitän</div>${kap.map((x,i)=>`<div class="rang"><span class="rn">${i+1}</span><span class="rname">${esc(x.name)}</span><span class="rwert">${liter(x.l)}</span></div>`).join('')}`:'';
+  return `${sieger}<div class="abschnitt">Rangliste Getränke</div>${zeilen}${kapHtml}${alle?`<div class="abschnitt">Alle Getränke</div><div class="getraenke">${alle}</div>`:''}
+  <button class="btn" data-a="rueckblick" style="margin-top:24px">Trip-Rückblick als Bild</button>`;
+}
+
+const liter=l=>(Math.round(l*100)/100).toLocaleString('de-CH')+' l';
+
+/* ---------- Wechselkurs ---------- */
+const KURSE={};
+function kursCHF(){
+  const w=wg();if(w==='CHF')return null;
+  if(S.info?.kursCHF&&S.info.kursWg===w)return{r:S.info.kursCHF,datum:S.info.kursDatum||'',fix:true};
+  const k=KURSE[w];if(k)return k.r?k:null;
+  KURSE[w]={};holeKurs(w).then(r=>{if(r){KURSE[w]=r;if(S.code)render()}else setTimeout(()=>{delete KURSE[w]},30000)});
+  return null;
+}
+async function holeKurs(w){
+  try{const r=await fetch(`https://api.frankfurter.dev/v1/latest?from=${encodeURIComponent(w)}&to=CHF`,{signal:AbortSignal.timeout?AbortSignal.timeout(8000):undefined});if(!r.ok)return null;const j=await r.json();const v=j.rates?.CHF;if(!v)return null;
+    return{r:v,datum:new Date(j.date).toLocaleDateString('de-CH',{day:'2-digit',month:'2-digit'})}}catch{return null}
+}
+
+/* ---------- Abrechnung teilen ---------- */
+async function abrTeilen(){
+  const offen=ausgleich(saldi()),kurs=kursCHF(),tot=S.ein.reduce((a,e)=>a+e.betrag,0);
+  const z=offen.map(x=>`${pname(x.von)} → ${pname(x.an)}: ${wg()} ${geld(x.betrag)}${kurs?` (≈ CHF ${geld(x.betrag*kurs.r)})`:''}`);
+  const text=[`Proleteferie · ${S.info.name}`,`Total ${wg()} ${geld(tot)}`,'',offen.length?'Wer zahlt wem (per TWINT):':'Alles quitt.',...z,'',`Details: ${window.APP_URL}?t=${S.code}`].join('\n');
+  if(navigator.share){try{await navigator.share({text});return}catch(e){if(e.name==='AbortError')return}}
+  try{await navigator.clipboard.writeText(text);toast('Text kopiert, jetzt in WhatsApp einfügen')}catch{prompt('Text kopieren:',text)}
+}
+
+/* ---------- Rückblick ---------- */
+function ladeBild(src){return new Promise(ok=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src=src})}
+function passend(ctx,t,maxW,gr,font){let g=gr;do{ctx.font=font.replace('#',g)}while(ctx.measureText(t).width>maxW&&--g>20);return g}
+async function rueckblick(){
+  const {p,k}=statistik(),pers=personen(),W=1080,H=1350;
+  try{await Promise.all(['800 140px "Big Shoulders Display"','600 30px Archivo','600 30px "IBM Plex Mono"'].map(f=>document.fonts.load(f)))}catch{}
+  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  x.fillStyle='#000';x.fillRect(0,0,W,H);
+  const top=Object.entries(k).sort((a,b)=>b[1]-a[1])[0];
+  const topKat=top?(top[0].startsWith('a:')?null:top[0]):null;
+  const img=topKat?await ladeBild(KAT[topKat].img):null;
+  x.textBaseline='top';
+  x.fillStyle='#8c887c';x.font='600 26px Archivo';x.fillText('PROLETEFERIE · RÜCKBLICK',72,80);
+  const name=S.info.name.toUpperCase();x.fillStyle='#f2efe6';const g1=passend(x,name,936,150,'800 #px "Big Shoulders Display"');x.fillText(name,68,128);
+  const zeiten=S.ein.map(e=>e.zeit),d=z=>tagVon(z).toLocaleDateString('de-CH',{day:'2-digit',month:'2-digit',year:'numeric'});
+  const von=zeiten.length?d(Math.min(...zeiten)):'',bis=zeiten.length?d(Math.max(...zeiten)):'';
+  x.fillStyle='#8c887c';x.font='400 28px "IBM Plex Mono"';x.fillText(`${von}${bis&&bis!==von?' – '+bis:''} · ${pers.length} Personen`,72,148+g1);
+  x.fillStyle='#fff139';x.fillRect(72,204+g1,120,6);
+  const y0=262+g1;
+  if(img){const bw=400,bh=bw*img.height/img.width,bx=W-bw-30;x.drawImage(img,bx,y0,bw,bh);
+    const g=x.createLinearGradient(bx,0,bx+150,0);g.addColorStop(0,'#000');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(bx-1,y0,151,bh);
+    const g2=x.createLinearGradient(0,y0+bh-120,0,y0+bh);g2.addColorStop(0,'rgba(0,0,0,0)');g2.addColorStop(1,'#000');x.fillStyle=g2;x.fillRect(bx,y0+bh-120,bw,121);}
+  const koenig=pers.map(q=>({n:q.name,d:p[q.id]?.drinks||0})).sort((a,b)=>b.d-a.d)[0];
+  const teuer=[...S.ein].sort((a,b)=>b.betrag-a.betrag)[0];
+  const tot=S.ein.reduce((a,e)=>a+e.betrag,0);
+  const kap=pers.map(q=>({n:q.name,l:p[q.id]?.liter||0})).sort((a,b)=>b.l-a.l)[0];
+  const zeilen=[];
+  if(koenig&&koenig.d>0)zeilen.push(['Trip-König',koenig.n,`${anz(koenig.d)} Getränke`]);
+  if(top)zeilen.push(['Lieblingsgetränk',top[0].startsWith('a:')?top[0].slice(2):KAT[top[0]].n,`${anz(top[1])}× bestellt`]);
+  if(kap&&kap.l>0)zeilen.push(['Bierkapitän',kap.n,liter(kap.l)]);
+  if(teuer)zeilen.push(['Teuerste Runde',`${wg()} ${geld(teuer.betrag)}`,`${teuer.kat==='anders'?teuer.was:KAT[teuer.kat].n}${teuer.was&&teuer.kat!=='anders'?' ('+teuer.was+')':''} · ${pname(teuer.zahler)}`]);
+  zeilen.push(['Total',`${wg()} ${geld(tot)}`,`Ø ${geld(pers.length?tot/pers.length:0)} pro Person`]);
+  const breit=img?560:936,hz=Math.min(190,(H-170-y0)/zeilen.length);let y=y0;
+  const kuerze=(t,mw)=>{if(x.measureText(t).width<=mw)return t;while(t.length>1&&x.measureText(t+'…').width>mw)t=t.slice(0,-1);return t+'…'};
+  for(const[l,v,s2]of zeilen){
+    x.fillStyle='#8c887c';x.font='600 24px Archivo';x.fillText(l.toUpperCase(),72,y);
+    x.fillStyle='#f2efe6';passend(x,v.toUpperCase(),breit,70,'800 #px "Big Shoulders Display"');x.fillText(v.toUpperCase(),70,y+32);
+    x.fillStyle='#fff139';x.font='400 26px "IBM Plex Mono"';x.fillText(kuerze(s2,breit),72,y+108);
+    y+=hz;
+  }
+  const ic=await ladeBild('icon-192.png');if(ic)x.drawImage(ic,72,H-120,64,64);
+  x.fillStyle='#8c887c';x.font='400 24px "IBM Plex Mono"';x.fillText('jnhbr.github.io/proleteferie',152,H-100);
+  const blob=await new Promise(ok=>c.toBlob(ok,'image/png'));
+  const datei=new File([blob],`proleteferie-${S.info.name.replace(/[^\w-]+/g,'-').toLowerCase()}.png`,{type:'image/png'});
+  const url=URL.createObjectURL(blob);
+  S.rbDatei=datei;
+  sheet(`${kopfS('Rückblick')}
+    <img class="rb-bild" src="${url}" alt="Trip-Rückblick">
+    <button class="btn gelb" data-a="rbteilen">In die Gruppe teilen</button>
+    <a class="btn" href="${url}" download="${esc(datei.name)}">Bild speichern</a>`,{typ:'rb'});
+}
+async function rbTeilen(){
+  const f=S.rbDatei;if(!f)return;
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Proleteferie'})}catch(e){}}
+  else toast('Teilen geht hier nicht, bitte «Bild speichern»');
 }
 
 /* ---------- Währungen ---------- */
@@ -488,11 +598,18 @@ function teilen(){
   if(!S.code)return;
   const url=window.APP_URL+'?t='+S.code;
   sheet(`${kopfS('Teilen')}
-    <p class="text">Schick den Link in die Gruppe. Wer ihn öffnet, ist dabei. Oder den Code eingeben:</p>
+    <p class="text">Schick den Link in die Gruppe oder lass den Code scannen. Wer ihn öffnet, ist dabei.</p>
+    <div class="qr" id="qr"></div>
     <div class="grosscode">${zeigCode(S.code)}</div>
     <div class="link">${esc(url)}</div>
     <button class="btn gelb" data-a="linkteile">Link senden</button>
     <button class="btn" data-a="linkkopiere">Link kopieren</button>`,{typ:'teile'});
+  zeigeQR(url);
+}
+async function zeigeQR(url){
+  try{if(!window.qrcode)await ladeSkript('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js');
+    const q=qrcode(0,'M');q.addData(url);q.make();const el=$('#qr');if(el)el.innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true})}
+  catch{const el=$('#qr');if(el)el.remove()}
 }
 async function linkTeile(kopiere){
   const url=window.APP_URL+'?t='+S.code,text=`Proleteferie: ${S.info?.name||'Trip'} (Code ${zeigCode(S.code)})`;
@@ -505,25 +622,30 @@ function erfasse(kat,e){
   if(istZu())return toast('Der Trip ist abgeschlossen');
   const ich=ichId();if(!ich)return werBischDu();
   const K=KAT[kat],alle=personen().map(p=>p.id);
-  F=e?{id:e.id,kat,was:e.was||'',anzahl:e.anzahl||1,manuell:true,modus:'tot',preis:String(e.betrag),zahler:e.zahler,fuer:[...e.fuer],getraenk:istGetraenk(e),zeit:e.zeit}
-     :{kat,was:'',anzahl:alle.length,manuell:false,modus:'stk',preis:'',zahler:ich,fuer:alle,getraenk:true};
-  if(!e){const p=S.info.preise?.[kat];if(K.g&&p)F.preis=String(p)}
+  F=e?{id:e.id,kat,was:e.was||'',anzahl:e.anzahl||1,manuell:true,modus:'tot',preis:String(e.betrag),zahler:e.zahler,fuer:[...e.fuer],getraenk:istGetraenk(e),zeit:e.zeit,ungleich:!!e.anteile,anteile:{...(e.anteile||{})},groesse:e.groesse||null}
+     :{kat,was:'',anzahl:alle.length,manuell:false,modus:'stk',preis:'',zahler:ich,fuer:alle,getraenk:true,ungleich:false,anteile:{},groesse:kat==='bier'?ls.get('pf_biergr',0.5):null};
+  if(!e){const p=preisVorschlag(kat);if(K.g&&p)F.preis=String(p)}
+  const seen=new Set();F.schnell=kat==='anders'?S.ein.filter(x=>x.kat==='anders'&&x.was&&!seen.has(x.was.toLowerCase())&&seen.add(x.was.toLowerCase())).slice(0,8):[];
   if(!K.g&&kat!=='anders')F.modus='tot';
-  const bild=K.img?`<div class="s-bild"><img src="${K.img}" alt="" onerror="this.remove()"><span class="s-titel">${esc(K.n)}</span><button class="s-zu" data-a="zu" aria-label="Schliessen">×</button></div>`:kopfS(esc(K.n));
+  const bild=K.img&&!FEHLT.has(kat)?`<div class="s-bild"><img src="${K.img}" alt="" onerror="this.remove()"><span class="s-titel">${esc(K.n)}</span><button class="s-zu" data-a="zu" aria-label="Schliessen">×</button></div>`:kopfS(esc(K.n));
   sheet(`${bild}
     ${kat==='anders'?`<span class="lab">Was ist es?</span><input class="feld" id="f-was" placeholder="${esc(K.bsp)}" autocomplete="off" value="${esc(F.was)}">
+      ${F.schnell.length?`<div class="chips" style="margin-top:8px">${F.schnell.map((x,i)=>`<button class="chip" data-a="f-schnell" data-i="${i}">${esc(x.was)}</button>`).join('')}</div>`:''}
       <div class="chips" style="margin-top:8px"><button class="chip dunkel" data-a="f-art" data-g="1">Getränk</button><button class="chip dunkel" data-a="f-art" data-g="0">Etwas anderes</button></div>`
      :`<span class="lab">Was genau? (freiwillig)</span><input class="feld" id="f-was" placeholder="${esc(K.bsp)}" autocomplete="off" value="${esc(F.was)}">`}
     <div id="f-anzblock"><span class="lab">Wie viele?</span>
-      <div class="stepper"><button data-a="f-minus" aria-label="Weniger">−</button><span class="wert" id="f-anz"></span><button data-a="f-plus" aria-label="Mehr">+</button></div></div>
+      <div class="stepper"><button data-a="f-minus" aria-label="Weniger">−</button><span class="wert" id="f-anz"></span><button data-a="f-plus" aria-label="Mehr">+</button></div>
+      ${kat==='bier'?`<div class="chips" style="margin-top:8px" id="f-gr">${GROESSEN.map(g=>`<button class="chip dunkel" data-a="f-gr" data-g="${g}">${String(g).replace('.',',')} l</button>`).join('')}</div>`:''}</div>
     <span class="lab" id="f-preislab">Preis</span>
     <div class="seg" id="f-seg"><button data-a="f-modus" data-m="stk">Pro Stück</button><button data-a="f-modus" data-m="tot">Total</button></div>
     <label class="preis"><span>${esc(wg())}</span><input id="f-preis" inputmode="decimal" placeholder="0.00" value="${esc(F.preis)}" autocomplete="off"></label>
     <p class="hinweis" id="f-total"></p>
     <span class="lab">Wer hat bezahlt?</span>
     <div class="chips" id="f-zahler">${personen().map(p=>`<button class="chip" data-a="f-zahler" data-id="${p.id}">${esc(p.name)}</button>`).join('')}</div>
+    <p class="hinweis dran" id="f-dran"></p>
     <span class="lab">Für wen?</span>
-    <div class="chips" id="f-fuer"><button class="chip dunkel" data-a="f-alli">Alle</button><button class="chip dunkel" data-a="f-nurich">Nur für mich</button>${personen().map(p=>`<button class="chip" data-a="f-fuer" data-id="${p.id}">${esc(p.name)}</button>`).join('')}</div>
+    <div class="chips" id="f-fuer"><button class="chip dunkel" data-a="f-alli">Alle</button><button class="chip dunkel" data-a="f-nurich">Nur für mich</button>${personen().map(p=>`<button class="chip" data-a="f-fuer" data-id="${p.id}">${esc(p.name)}</button>`).join('')}<button class="chip dunkel" data-a="f-ungleich">Ungleich teilen</button></div>
+    <div id="f-anteile"></div>
     <p class="hinweis" id="f-nurichtext"></p>
     <button class="btn gelb" data-a="f-speichere">${e?'Speichern':'Eintragen'}</button>
     ${e?'<button class="btn warn" data-a="f-loesche">Löschen</button>':''}`,{typ:'form'});
@@ -533,6 +655,9 @@ function erfasse(kat,e){
 }
 const fGetraenk=()=>KAT[F.kat].g||(F.kat==='anders'&&F.getraenk);
 const fTotal=()=>fGetraenk()&&F.modus==='stk'?zahl(F.preis)*F.anzahl:zahl(F.preis);
+const preisKey=(kat,was,gr)=>kat==='anders'?'a:'+String(was||'').trim().toLowerCase():kat==='bier'&&gr?'bier'+Math.round(gr*100)+'cl':kat;
+const preisVorschlag=kat=>{const pr=S.info.preise||{};return kat==='bier'?(pr['bier'+Math.round((F.groesse||0)*100)+'cl']??pr.bier):pr[kat]};
+const fAnteil=id=>F.anteile[id]??1;
 function formSync(){
   if(!F)return;const g=fGetraenk();
   if(!g)F.modus='tot';
@@ -550,13 +675,28 @@ function formSync(){
   document.querySelector('[data-a="f-nurich"]').classList.toggle('an',nurich);
   $('#f-nurichtext').textContent=nurich?'Zählt nur für die Rangliste, niemand schuldet dir etwas.':'';
   const t=fTotal(),n=F.fuer.length;
-  $('#f-total').innerHTML=t>0?`Total <b>${esc(wg())} ${geld(t)}</b>${n>1?` · ${geld(t/n)} pro Person`:''}`:'';
+  $('#f-total').innerHTML=t>0?`Total <b>${esc(wg())} ${geld(t)}</b>${n>1&&!F.ungleich?` · ${geld(t/n)} pro Person`:''}`:'';
+  document.querySelectorAll('#f-gr .chip').forEach(b=>b.classList.toggle('an',+b.dataset.g===F.groesse));
+  const ug=document.querySelector('[data-a="f-ungleich"]');ug.classList.toggle('an',F.ungleich);ug.style.display=n>1||F.ungleich?'':'none';
+  const sum=F.fuer.reduce((a,id)=>a+fAnteil(id),0);
+  $('#f-anteile').innerHTML=F.ungleich&&n?`<span class="lab">${F.kat==='unterkunft'?'Nächte pro Person':'Anteile pro Person'}</span>${F.fuer.map(id=>`<div class="anteil"><span>${esc(pname(id))}</span><span class="betr">${t>0?geld(t*fAnteil(id)/sum):''}</span><div class="mini"><button data-a="f-ant" data-id="${id}" data-d="-1" aria-label="Weniger">−</button><span>${anz(fAnteil(id))}</span><button data-a="f-ant" data-id="${id}" data-d="1" aria-label="Mehr">+</button></div></div>`).join('')}`:'';
+  const dr=$('#f-dran');dr.innerHTML='';
+  if(g&&!F.id&&F.fuer.length>1&&!nurich){
+    const sa=saldi(),kand=[...F.fuer].sort((a,b)=>(sa[a]||0)-(sa[b]||0)),min=sa[kand[0]]||0,max=Math.max(...F.fuer.map(id=>sa[id]||0));
+    if(max-min>0.5)dr.innerHTML=kand[0]===F.zahler?`${esc(pname(kand[0]))} ist dran, passt.`:`Dran wäre: <button data-a="f-dranwahl" data-id="${kand[0]}">${esc(pname(kand[0]))}</button> (schuldet am meisten)`;
+  }
 }
 function formKlick(a,el){
   if(a==='f-minus'){F.anzahl=Math.max(1,F.anzahl-1);F.manuell=true}
   else if(a==='f-plus'){F.anzahl++;F.manuell=true}
   else if(a==='f-modus'){const t=fTotal();F.modus=el.dataset.m;if(t>0){F.preis=String(r2(F.modus==='tot'?t:t/F.anzahl));$('#f-preis').value=F.preis}}
   else if(a==='f-art'){F.getraenk=el.dataset.g==='1'}
+  else if(a==='f-gr'){F.groesse=+el.dataset.g;ls.set('pf_biergr',F.groesse);if(!F.preisGetippt&&!F.id){const p=preisVorschlag('bier');if(p){F.preis=String(p);$('#f-preis').value=F.preis}}}
+  else if(a==='f-dranwahl'){F.zahler=el.dataset.id}
+  else if(a==='f-ungleich'){F.ungleich=!F.ungleich}
+  else if(a==='f-ant'){const id=el.dataset.id;F.anteile[id]=Math.max(1,fAnteil(id)+(+el.dataset.d))}
+  else if(a==='f-schnell'){const x=F.schnell[+el.dataset.i];if(x){F.was=x.was;$('#f-was').value=x.was;F.getraenk=istGetraenk(x);F.preisGetippt=false;
+    const pr=S.info.preise?.['a:'+x.was.toLowerCase()];if(F.getraenk){F.modus='stk';F.preis=String(pr??r2(x.betrag/(x.anzahl||1)))}else{F.modus='tot';F.preis=String(x.betrag)}$('#f-preis').value=F.preis}}
   else if(a==='f-zahler'){F.zahler=el.dataset.id}
   else if(a==='f-fuer'){const id=el.dataset.id;F.fuer=F.fuer.includes(id)?F.fuer.filter(x=>x!==id):[...F.fuer,id]}
   else if(a==='f-alli'){F.fuer=F.fuer.length===personen().length?[]:personen().map(p=>p.id)}
@@ -572,15 +712,29 @@ function speichere(){
   if(!F.zahler)return toast('Wer hat bezahlt?');
   if(!F.fuer.length)return toast('Für wen ist es?');
   const doc={kat:F.kat,was:F.was.trim(),anzahl:g?F.anzahl:1,betrag,zahler:F.zahler,fuer:F.fuer,getraenk:g,zeit:F.zeit||Date.now(),von:ichId(),geaendert:Date.now()};
+  if(F.ungleich&&F.fuer.some(id=>fAnteil(id)!==1))doc.anteile=Object.fromEntries(F.fuer.map(id=>[id,fAnteil(id)]));
+  if(F.kat==='bier'&&F.groesse){doc.groesse=F.groesse;doc.liter=r2(F.groesse*doc.anzahl)}
   const col=fb.db.collection(`${pfad()}/eintraege`);
-  (F.id?col.doc(F.id).set(doc):col.add(doc)).catch(fehler);
-  if(g&&doc.anzahl>0){const key=F.kat==='anders'?'a:'+doc.was.toLowerCase():F.kat;infoRef().update({['preise.'+key]:r2(betrag/doc.anzahl)}).catch(()=>{})}
-  toast(F.id?'Gespeichert':`${g?doc.anzahl+'× ':''}${F.kat==='anders'?doc.was:KAT[F.kat].n} eingetragen`);
+  if(g&&doc.anzahl>0)infoRef().update({['preise.'+preisKey(F.kat,doc.was,F.groesse)]:r2(betrag/doc.anzahl)}).catch(()=>{});
+  if(F.id){col.doc(F.id).set(doc).catch(fehler);toast('Gespeichert')}
+  else bietAn(doc);
   schliesse();
+}
+function bietAn(doc){
+  const ref=fb.db.collection(`${pfad()}/eintraege`).doc();ref.set(doc).catch(fehler);
+  toast(`${istGetraenk(doc)?doc.anzahl+'× ':''}${doc.kat==='anders'?doc.was:KAT[doc.kat].n} eingetragen`,[
+    ['Rückgängig',()=>{ref.delete().catch(fehler);toast('Rückgängig gemacht')}],
+    ['Nochmals',()=>bietAn({...doc,zeit:Date.now(),geaendert:Date.now()})]]);
 }
 function loesche(){
   if(!confirm('Diesen Eintrag löschen?'))return;
   fb.db.doc(`${pfad()}/eintraege/${F.id}`).delete().catch(fehler);toast('Gelöscht');schliesse();
+}
+
+async function abschliessen(){
+  const upd={status:'zu',abgeschlossen:Date.now()};
+  if(wg()!=='CHF'){const k=await holeKurs(wg());if(k){upd.kursCHF=k.r;upd.kursWg=wg();upd.kursDatum=k.datum}}
+  infoRef().update(upd).then(()=>{toast('Trip abgeschlossen');if(S.ein.length)setTimeout(rueckblick,400)}).catch(fehler);
 }
 
 /* ---------- Klicks ---------- */
@@ -611,10 +765,14 @@ document.addEventListener('click',e=>{
     case 'vergiss':if(confirm('Trip von diesem Handy entfernen? Für die anderen bleibt er.')){const c=S.code;schliesse();vergissTrip(c);oeffne(null)}break;
     case 'zahlt':fb.db.collection(`${pfad()}/zahlungen`).add({von:el.dataset.von,an:el.dataset.an,betrag:zahl(el.dataset.b),zeit:Date.now(),erfasstVon:ichId()}).catch(fehler);toast('Abgehakt');break;
     case 'zahlungweg':fb.db.doc(`${pfad()}/zahlungen/${el.dataset.id}`).delete().catch(fehler);break;
-    case 'abschluesse':if(confirm(`Trip «${S.info.name}» abschliessen? Er kommt ins Archiv und kann wieder geöffnet werden.`))infoRef().update({status:'zu',abgeschlossen:Date.now()}).then(()=>toast('Trip abgeschlossen')).catch(fehler);break;
-    case 'ufmache':infoRef().update({status:'offen'}).catch(fehler);break;
+    case 'abschluesse':if(confirm(`Trip «${S.info.name}» abschliessen? Er kommt ins Archiv und kann wieder geöffnet werden.`))abschliessen();break;
+    case 'ufmache':infoRef().update({status:'offen',kursCHF:firebase.firestore.FieldValue.delete(),kursWg:firebase.firestore.FieldValue.delete(),kursDatum:firebase.firestore.FieldValue.delete()}).catch(fehler);break;
+    case 'abrteilen':abrTeilen();break;
+    case 'rueckblick':rueckblick();break;
+    case 'rbteilen':rbTeilen();break;
   }
 });
+addEventListener('online',()=>S.code&&render());addEventListener('offline',()=>S.code&&render());
 document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const id=e.target.id;if(id==='codefeld')codeOk();else if(id==='neuname')ichBiNeu();else if(id==='personneu')document.querySelector('[data-a="persondezue"]')?.click()});
 
 /* ---------- Start ---------- */
