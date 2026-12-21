@@ -704,10 +704,10 @@ function formSync(){
   document.querySelectorAll('[data-a="f-art"]').forEach(b=>b.classList.toggle('an',(b.dataset.g==='1')===!!F.getraenk));
   document.querySelectorAll('#f-zahler .chip').forEach(b=>b.classList.toggle('an',b.dataset.id===F.zahler));
   document.querySelectorAll('#f-fuer [data-a="f-fuer"]').forEach(b=>b.classList.toggle('an',F.fuer.includes(b.dataset.id)));
-  const alle=personen().length&&F.fuer.length===personen().length,nurich=F.fuer.length===1&&F.fuer[0]===F.zahler&&F.zahler===ichId();
+  const alle=personen().length&&F.fuer.length===personen().length,nurich=F.fuer.length===1&&F.fuer[0]===F.zahler,selbst=F.zahler===ichId();
   document.querySelector('[data-a="f-alli"]').classList.toggle('an',alle);
-  document.querySelector('[data-a="f-nurich"]').classList.toggle('an',nurich);
-  $('#f-nurichtext').textContent=nurich?'Zählt nur für die Rangliste, niemand schuldet dir etwas.':'';
+  const nb=document.querySelector('[data-a="f-nurich"]');nb.classList.toggle('an',nurich);nb.textContent=selbst||!F.zahler?'Nur für mich':`Nur für ${pname(F.zahler)}`;
+  $('#f-nurichtext').textContent=nurich?`Zählt nur für die Rangliste, niemand schuldet ${selbst?'dir':pname(F.zahler)} etwas.`:'';
   const t=fTotal(),n=F.fuer.length;
   $('#f-total').innerHTML=t>0?`Total <b>${esc(wg())} ${geld(t)}</b>${n>1&&!F.ungleich?` · ${geld(t/n)} pro Person`:''}`:'';
   document.querySelectorAll('#f-gr [data-a="f-gr"]').forEach(b=>b.classList.toggle('an',!F.grAndere&&+b.dataset.g===F.groesse));
@@ -728,15 +728,15 @@ function formKlick(a,el){
   else if(a==='f-art'){F.getraenk=el.dataset.g==='1'}
   else if(a==='f-grandere'){F.grAndere=true;const i=$('#f-grwert');i.style.display='';setTimeout(()=>i.focus(),30)}
   else if(a==='f-gr'){F.grAndere=false;F.groesse=+el.dataset.g;ls.set('pf_biergr',F.groesse);if(!F.preisGetippt&&!F.id){const p=preisVorschlag('bier');if(p){F.preis=String(p);$('#f-preis').value=F.preis}}}
-  else if(a==='f-dranwahl'){F.zahler=el.dataset.id}
+  else if(a==='f-dranwahl'){const nur=F.fuer.length===1&&F.fuer[0]===F.zahler;F.zahler=el.dataset.id;if(nur)F.fuer=[F.zahler]}
   else if(a==='f-ungleich'){F.ungleich=!F.ungleich}
   else if(a==='f-ant'){const id=el.dataset.id;F.anteile[id]=Math.max(1,fAnteil(id)+(+el.dataset.d))}
   else if(a==='f-schnell'){const x=F.schnell[+el.dataset.i];if(x){F.was=x.was;$('#f-was').value=x.was;F.getraenk=istGetraenk(x);F.preisGetippt=false;
     const pr=S.info.preise?.['a:'+x.was.toLowerCase()];if(F.getraenk){F.modus='stk';F.preis=String(pr??r2(x.betrag/(x.anzahl||1)))}else{F.modus='tot';F.preis=String(x.betrag)}$('#f-preis').value=F.preis}}
-  else if(a==='f-zahler'){F.zahler=el.dataset.id}
+  else if(a==='f-zahler'){const nur=F.fuer.length===1&&F.fuer[0]===F.zahler;F.zahler=el.dataset.id;if(nur)F.fuer=[F.zahler]}
   else if(a==='f-fuer'){const id=el.dataset.id;F.fuer=F.fuer.includes(id)?F.fuer.filter(x=>x!==id):[...F.fuer,id]}
   else if(a==='f-alli'){F.fuer=F.fuer.length===personen().length?[]:personen().map(p=>p.id)}
-  else if(a==='f-nurich'){const ich=ichId();F.zahler=ich;F.fuer=[ich];if(!F.manuell)F.anzahl=1;F.manuell=true}
+  else if(a==='f-nurich'){if(!F.zahler)F.zahler=ichId();F.fuer=[F.zahler];if(!F.manuell)F.anzahl=1;F.manuell=true}
   else if(a==='f-speichere')return speichere();
   else if(a==='f-loesche')return loesche();
   formSync();
