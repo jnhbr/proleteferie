@@ -1,4 +1,4 @@
-const C='proleteferie-v2';
+const C='proleteferie-v3';
 const F=['./','index.html','config.js','manifest.json','icon-192.png','apple-touch-icon.png',
   'img/bier.jpg','img/gin.jpg','img/espresso.jpg','img/aperol.jpg','img/essen.jpg','img/uber.jpg','img/unterkunft.jpg'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>Promise.all(F.map(f=>c.add(f).catch(()=>{})))));self.skipWaiting()});

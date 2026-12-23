@@ -8,6 +8,7 @@ const KATS = ['bier', 'gin', 'espresso', 'aperol', 'essen', 'anders'];
 const SCHEMA = {
   type: 'OBJECT',
   properties: {
+    ort: { type: 'STRING', description: 'Name des Restaurants/der Bar wie auf der Rechnung, schön geschrieben (z. B. «Trattoria da Gino»), ohne Adresse; leer, wenn nicht erkennbar' },
     waehrung: { type: 'STRING', description: 'ISO-Code der Währung auf der Rechnung, z. B. EUR, CHF, GBP' },
     total: { type: 'NUMBER', description: 'Endbetrag der Rechnung inkl. Service/Trinkgeld' },
     trinkgeld: { type: 'NUMBER', description: 'Summe aus Trinkgeld, Service, Coperto/Gedeck, Brot; 0 wenn keins' },
@@ -28,12 +29,13 @@ const SCHEMA = {
       }
     }
   },
-  required: ['waehrung', 'total', 'trinkgeld', 'posten']
+  required: ['ort', 'waehrung', 'total', 'trinkgeld', 'posten']
 };
 
 const AUFTRAG = `Du liest ein Foto einer Restaurant- oder Bar-Rechnung, in irgendeiner Sprache.
 Gib jede bestellte Zeile als Posten zurück, übersetzt auf Deutsch (Schweizer Rechtschreibung: Umlaute ä/ö/ü normal schreiben, nur ß durch ss ersetzen).
 Mengen wie 0,4 l, 1 l, 33 cl gehören nicht in was; beim Bier stehen sie in liter.
+ort ist der Name des Lokals (meist ganz oben, oft in Grossbuchstaben): normal schreiben, z. B. «TRATTORIA DA GINO» → «Trattoria da Gino».
 Kategorien: bier = jedes Bier; gin = Gin Tonic; espresso = Espresso Martini; aperol = Aperol Spritz;
 essen = alle Speisen (auch Dessert, Pommes, Snacks); anders = alles andere (Wein, Softdrinks, Kaffee, Wasser, Shots, Cocktails …).
 getraenk = true für jedes Getränk, auch in der Kategorie anders.
