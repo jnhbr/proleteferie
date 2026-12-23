@@ -26,6 +26,7 @@ Live: https://jnhbr.github.io/proleteferie/ · Repo: `jnhbr/proleteferie` (GitHu
 - **Ungleich teilen: Anteile oder Beträge**: bei «Beträge» Fixbetrag pro Person eintippen → Schloss, Rest gleich auf die Übrigen; Schloss antippen = wieder frei. Gespeichert als `teilung:'betrag'`, `anteile` = Beträge pro Person, `fix` = Personen mit Schloss.
 - **Lokalname Pflicht** in der Rechnungs-Prüfliste (findet Gemini keinen, muss man ihn eintippen).
 - **Start bei schlechtem Netz**: Firebase-SDK (gstatic, Version 10.12.0) liegt im Service-Worker-Cache; schlägt das Laden trotzdem fehl, zeigt die App «Verbindung wird aufgebaut …» und versucht es selbst wieder (2 s, 4 s … bis 30 s, sofort bei «online» oder wenn die App wieder in den Vordergrund kommt), plus Knopf «Jetzt nochmals». Bei SDK-Update die Version in `index.html` und `sw.js` gleich ändern.
+- **Biersorten**: Sorte steht im Feld `was` (Formular «Sorte (freiwillig)» mit Knöpfen der bisherigen Sorten, Gemini schreibt sie kurz). Rangliste zeigt pro Person «3 Bier (2 Guinness, 1 Weizen)», «Alle Getränke» die Sorten unter Bier. Schreibweisen werden zusammengefasst (`sorteKey`: «Weizenbier» = «weizen»). Kachel bleibt eine.
 - **Startseite ohne Scrollen**: Kacheln in einem 6er-Raster, das sich der Bildschirmhöhe anpasst (`.wrap.bar`, `.felder`), getestet 375×667 und 390×844.
 
 ## Technik

@@ -18,7 +18,7 @@ const SCHEMA = {
         type: 'OBJECT',
         properties: {
           original: { type: 'STRING', description: 'Text genau wie auf der Rechnung' },
-          was: { type: 'STRING', description: 'Kurz auf Deutsch mit Umlauten (ä, ö, ü), aber ss statt ß, ohne Mengenangabe, z. B. «Pizza Margherita», «Weisswein», «Mineralwasser», «Kaffee», beim Bier die Sorte oder einfach «Bier»' },
+          was: { type: 'STRING', description: 'Kurz auf Deutsch mit Umlauten (ä, ö, ü), aber ss statt ß, ohne Mengenangabe, z. B. «Pizza Margherita», «Weisswein», «Mineralwasser», «Kaffee», beim Bier nur die Sorte kurz, z. B. «Guinness», «Weizen», «Hell», «Pils», «IPA», «Radler», «Dunkel», oder die Marke, wenn keine Sorte dasteht; ohne «Bier», «vom Fass» oder Menge; nichts erkennbar = «Bier»' },
           kat: { type: 'STRING', enum: KATS },
           getraenk: { type: 'BOOLEAN' },
           anzahl: { type: 'NUMBER' },

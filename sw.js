@@ -1,4 +1,4 @@
-const C='proleteferie-v6';
+const C='proleteferie-v7';
 const F=['./','index.html','config.js','manifest.json','icon-192.png','apple-touch-icon.png',
   'img/bier.jpg','img/gin.jpg','img/espresso.jpg','img/aperol.jpg','img/essen.jpg','img/uber.jpg','img/unterkunft.jpg'];
 // Firebase-Bausteine (feste Version) auf dem Handy behalten: Start klappt auch bei schlechtem Netz

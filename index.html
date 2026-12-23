@@ -142,6 +142,8 @@ button.q-zeile.halten{background:rgba(201,68,47,.14)}
 .rang .rdetail{grid-column:2/-1;font-size:13px;color:var(--grau)}
 .getraenke{display:grid;grid-template-columns:1fr auto;gap:8px;font-size:15px}
 .getraenke span:nth-child(even){font-family:var(--mono);color:var(--gelb);text-align:right}
+.getraenke .sorte{padding-left:16px;color:var(--grau);font-size:14px}
+.getraenke span.sorte:nth-child(even){color:var(--grau)}
 
 /* Start */
 .start{max-width:520px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 40px) 20px 40px;text-align:left}
@@ -260,7 +262,7 @@ a.btn{color:var(--text);text-decoration:none}
 <input type="file" id="r-datei" accept="image/*" hidden>
 <script>
 const KAT={
-  bier:{n:'Bier',g:1,img:'img/bier.jpg',bsp:'z. B. Quöllfrisch, Pale Ale'},
+  bier:{n:'Bier',g:1,img:'img/bier.jpg',bsp:'z. B. Guinness, Weizen, Hell'},
   gin:{n:'Gin Tonic',g:1,img:'img/gin.jpg',bsp:'z. B. Hendrick’s'},
   espresso:{n:'Espresso Martini',g:1,img:'img/espresso.jpg',bsp:'freiwillig'},
   aperol:{n:'Aperol Spritz',g:1,img:'img/aperol.jpg',bsp:'freiwillig'},
@@ -349,15 +351,22 @@ function ausgleich(s){
   return out;
 }
 const istGetraenk=e=>e.getraenk??!!KAT[e.kat]?.g;
+// Biersorte aus «was»: «Weizenbier», «Weizen», «weizen » → ein Schlüssel; leer/«Bier» = keine Angabe
+const sorteKey=w=>{let x=String(w||'').trim().toLowerCase().replace(/\s+/g,' ');x=x.replace(/\bvom fass\b/,'').replace(/\s*bier$/,'').replace(/^bier\s*/,'').trim();return x};
+const sorteVon=e=>e.kat==='bier'&&sorteKey(e.was)?sorteKey(e.was):null;
+function sortenNamen(){const n={};for(const e of [...S.ein].sort((a,b)=>a.zeit-b.zeit)){const k=sorteVon(e);if(k&&!n[k]){let t=String(e.was).trim().replace(/\s+vom Fass$/i,'').replace(/\s*bier$/i,'');n[k]=t?t.charAt(0).toUpperCase()+t.slice(1):e.was}}return n}
+function sortenText(m,total){const nm=sortenNamen(),e=Object.entries(m||{}).filter(([k])=>k).sort((a,b)=>b[1]-a[1]);if(!e.length)return '';
+  const ohne=total-e.reduce((a,[,v])=>a+v,0);return e.map(([k,v])=>`${anz(v)} ${nm[k]||k}`).concat(ohne>0.004?[`${anz(ohne)} ohne Sorte`]:[]).join(', ')}
 function statistik(){
-  const p={},k={},leer=()=>({drinks:0,usgae:0,liter:0,proKat:{}});personen().forEach(x=>p[x.id]=leer());
+  const p={},k={},sorten={},leer=()=>({drinks:0,usgae:0,liter:0,proKat:{},sorten:{}});personen().forEach(x=>p[x.id]=leer());
   for(const e of S.ein){
     if(!e.fuer?.length)continue;
     const key=e.kat==='anders'?(e.was||'Anderes'):KAT[e.kat]?.n||e.kat;
-    for(const f of e.fuer){const a=anteilVon(e,f);p[f]=p[f]||leer();p[f].usgae+=e.betrag*a;p[f].liter+=(e.liter||0)*a;if(istGetraenk(e)){p[f].drinks+=e.anzahl*a;p[f].proKat[key]=(p[f].proKat[key]||0)+e.anzahl*a}}
+    for(const f of e.fuer){const a=anteilVon(e,f);p[f]=p[f]||leer();p[f].usgae+=e.betrag*a;p[f].liter+=(e.liter||0)*a;if(istGetraenk(e)){p[f].drinks+=e.anzahl*a;p[f].proKat[key]=(p[f].proKat[key]||0)+e.anzahl*a;const so=sorteVon(e);if(so)p[f].sorten[so]=(p[f].sorten[so]||0)+e.anzahl*a}}
+    const so=sorteVon(e);if(so)sorten[so]=(sorten[so]||0)+(e.anzahl||0);
     if(istGetraenk(e))k[e.kat==='anders'?'a:'+key:e.kat]=(k[e.kat==='anders'?'a:'+key:e.kat]||0)+e.anzahl;
   }
-  return{p,k};
+  return{p,k,sorten};
 }
 function katZahl(kat){let a=0,b=0;for(const e of S.ein)if(e.kat===kat){a+=e.anzahl||0;b+=e.betrag}return{a,b}}
 
@@ -503,20 +512,24 @@ const OFFEN=new Set();
 const klapp=(id,titel,vorschau,inhalt)=>`<details class="klapp" data-sek="${id}" ${OFFEN.has(id)?'open':''}><summary><span class="k-titel">${esc(titel)}</span><span class="k-vorschau">${esc(vorschau)}</span><span class="k-pfeil"></span></summary><div class="k-inhalt">${inhalt}</div></details>`;
 document.addEventListener('toggle',e=>{const d=e.target;if(d.matches?.('details[data-sek]')){d.open?OFFEN.add(d.dataset.sek):OFFEN.delete(d.dataset.sek)}},true);
 function rangHtml(){
-  const {p,k}=statistik();
+  const {p,k,sorten}=statistik(),bierN=KAT.bier.n;
   const top=Object.entries(k).sort((a,b)=>b[1]-a[1])[0];
   let sieger='';
   if(top){const kat=top[0],K=KAT[kat];const name=kat.startsWith('a:')?kat.slice(2):K.n;const img=K?.img&&KAT[kat].g?`<img src="${K.img}" alt="">`:'<span></span>';
     sieger=klapp('getraenk','Trip-Getränk',`${name} · ${anz(top[1])}×`,`<div class="sieger">${img}<div><div class="sn">${esc(name)}</div><div class="sz">${anz(top[1])}× bestellt</div></div></div>`)}
   const rang=personen().map(x=>({...x,...p[x.id]})).sort((a,b)=>b.drinks-a.drinks||b.usgae-a.usgae);
-  const zeilen=rang.map((x,i)=>{const det=Object.entries(x.proKat||{}).sort((a,b)=>b[1]-a[1]).map(([n,v])=>`${anz(v)} ${esc(n)}`).join(' · ');
+  const zeilen=rang.map((x,i)=>{const det=Object.entries(x.proKat||{}).sort((a,b)=>b[1]-a[1]).map(([n,v])=>{const st=n===bierN?sortenText(x.sorten,v):'';return `${anz(v)} ${esc(n)}${st?` (${esc(st)})`:''}`}).join(' · ');
     return `<div class="rang"><span class="rn">${i+1}</span><span class="rname">${esc(x.name)}</span><span class="rwert">${anz(x.drinks||0)}</span><span class="rdetail">${det||'noch nichts getrunken'} · ausgegeben ${esc(wg())} ${geld(x.usgae||0)}</span></div>`}).join('');
-  const alle=Object.entries(k).sort((a,b)=>b[1]-a[1]).map(([kat,v])=>`<span>${esc(kat.startsWith('a:')?kat.slice(2):KAT[kat].n)}</span><span>${anz(v)}×</span>`).join('');
+  const nm=sortenNamen();
+  const alle=Object.entries(k).sort((a,b)=>b[1]-a[1]).map(([kat,v])=>{let z=`<span>${esc(kat.startsWith('a:')?kat.slice(2):KAT[kat].n)}</span><span>${anz(v)}×</span>`;
+    if(kat==='bier'){const so=Object.entries(sorten).sort((a,b)=>b[1]-a[1]),ohne=v-so.reduce((a,[,n])=>a+n,0);
+      if(so.length)z+=so.map(([s2,n])=>`<span class="sorte">${esc(nm[s2]||s2)}</span><span class="sorte">${anz(n)}×</span>`).join('')+(ohne>0.004?`<span class="sorte">ohne Sorte</span><span class="sorte">${anz(ohne)}×</span>`:'')}
+    return z}).join('');
   if(!S.ein.length)return `<div class="abschnitt">Rangliste</div><p class="text">Sobald etwas eingetragen ist, erscheint hier die Rangliste.</p>`;
   const kap=personen().map(x=>({...x,l:p[x.id]?.liter||0})).filter(x=>x.l>0).sort((a,b)=>b.l-a.l);
   const kapHtml=kap.length?klapp('kapitaen','Bierkapitän',`${kap[0].name} · ${liter(kap[0].l)}`,kap.map((x,i)=>`<div class="rang"><span class="rn">${i+1}</span><span class="rname">${esc(x.name)}</span><span class="rwert">${liter(x.l)}</span></div>`).join('')):'';
   const erster=rang[0];
-  return `<div style="height:8px"></div>${sieger}${klapp('rang','Rangliste Getränke',erster?`${erster.name} · ${anz(erster.drinks||0)}`:'',zeilen)}${kapHtml}${alle?klapp('alle','Alle Getränke',`${Object.keys(k).length} Sorten`,`<div class="getraenke">${alle}</div>`):''}${(()=>{const a=ausgaben(),tot=a.reduce((x,y)=>x+y.b,0);if(!a.length)return'';
+  return `<div style="height:8px"></div>${sieger}${klapp('rang','Rangliste Getränke',erster?`${erster.name} · ${anz(erster.drinks||0)}`:'',zeilen)}${kapHtml}${alle?klapp('alle','Alle Getränke',`${Object.keys(k).length} verschiedene`,`<div class="getraenke">${alle}</div>`):''}${(()=>{const a=ausgaben(),tot=a.reduce((x,y)=>x+y.b,0);if(!a.length)return'';
     return klapp('ausgaben','Ausgaben',`${wg()} ${geld(tot)}`,a.map(x=>`<div class="ausg"><div class="ausg-k"><span>${esc(x.name)}</span><b>${esc(wg())} ${geld(x.b)} · ${Math.round(x.b/tot*100)}%</b></div>${x.kat==='anders'?`<div class="ausg-d">${Object.entries(x.det).sort((p,q)=>q[1]-p[1]).map(([n,v])=>`${esc(n)} ${geld(v)}`).join(' · ')}</div>`:''}<div class="balken"><i style="width:${(x.b/a[0].b*100).toFixed(1)}%"></i></div></div>`).join('')+`<div class="ausg"><div class="ausg-k"><span>Ø pro Person</span><b>${esc(wg())} ${geld(personen().length?tot/personen().length:0)}</b></div></div>`)})()}
   <button class="btn" data-a="rueckblick" style="margin-top:24px">Trip-Rückblick als Bild</button>`;
 }
@@ -780,7 +793,7 @@ function erfasse(kat,e){
     ${kat==='anders'?`<span class="lab">Was ist es?</span><input class="feld" id="f-was" placeholder="${esc(K.bsp)}" autocomplete="off" value="${esc(F.was)}">
       ${F.schnell.length?`<div class="chips" style="margin-top:8px">${F.schnell.map((x,i)=>`<button class="chip" data-a="f-schnell" data-i="${i}">${esc(x.was)}</button>`).join('')}</div>`:''}
       <div class="chips" style="margin-top:8px"><button class="chip dunkel" data-a="f-art" data-g="1">Getränk</button><button class="chip dunkel" data-a="f-art" data-g="0">Etwas anderes</button></div>`
-     :`<span class="lab">Was genau? (freiwillig)</span><input class="feld" id="f-was" placeholder="${esc(K.bsp)}" autocomplete="off" value="${esc(F.was)}">`}
+     :`<span class="lab">${kat==='bier'?'Sorte (freiwillig)':'Was genau? (freiwillig)'}</span><input class="feld" id="f-was" placeholder="${esc(K.bsp)}" autocomplete="off" value="${esc(F.was)}">${kat==='bier'?(()=>{const nm=Object.values(sortenNamen());return nm.length?`<div class="chips" style="margin-top:8px">${nm.slice(0,8).map(n=>`<button class="chip" data-a="f-sorte" data-s="${esc(n)}">${esc(n)}</button>`).join('')}</div>`:''})():''}`}
     <div id="f-anzblock"><span class="lab">Wie viele?</span>
       <div class="stepper"><button data-a="f-minus" aria-label="Weniger">−</button><span class="wert" id="f-anz"></span><button data-a="f-plus" aria-label="Mehr">+</button></div>
       ${kat==='bier'?`<div class="chips" style="margin-top:8px" id="f-gr">${GROESSEN.map(g=>`<button class="chip dunkel" data-a="f-gr" data-g="${g}">${String(g).replace('.',',')} l</button>`).join('')}<button class="chip dunkel" data-a="f-grandere">Andere Menge</button></div>
@@ -798,7 +811,7 @@ function erfasse(kat,e){
     <p class="hinweis" id="f-nurichtext"></p>
     <button class="btn gelb" data-a="f-speichere">${e?'Speichern':'Eintragen'}</button>
     ${e?'<button class="btn warn" data-a="f-loesche">Löschen</button>':''}`,{typ:'form'});
-  $('#f-was').addEventListener('input',ev=>{F.was=ev.target.value;if(F.kat==='anders'&&!F.id){const p=S.info.preise?.['a:'+F.was.trim().toLowerCase()];if(p&&!F.preisGetippt){F.preis=String(p);$('#f-preis').value=F.preis;formSync()}}});
+  $('#f-was').addEventListener('input',ev=>{F.was=ev.target.value;document.querySelectorAll('[data-a="f-sorte"]').forEach(b=>b.classList.toggle('an',sorteKey(b.dataset.s)===sorteKey(F.was)));if(F.kat==='anders'&&!F.id){const p=S.info.preise?.['a:'+F.was.trim().toLowerCase()];if(p&&!F.preisGetippt){F.preis=String(p);$('#f-preis').value=F.preis;formSync()}}});
   $('#f-preis').addEventListener('input',ev=>{F.preis=ev.target.value;F.preisGetippt=true;formSync()});
   const gw=$('#f-grwert');
   if(gw){if(F.groesse&&!GROESSEN.includes(F.groesse)){F.grAndere=true;gw.value=String(F.groesse).replace('.',',')}
@@ -821,6 +834,7 @@ function formSync(){
   $('#f-preislab').textContent=g?'Preis':'Betrag total';
   document.querySelectorAll('#f-seg button').forEach(b=>b.classList.toggle('an',b.dataset.m===F.modus));
   document.querySelectorAll('[data-a="f-art"]').forEach(b=>b.classList.toggle('an',(b.dataset.g==='1')===!!F.getraenk));
+  document.querySelectorAll('[data-a="f-sorte"]').forEach(b=>b.classList.toggle('an',sorteKey(b.dataset.s)===sorteKey(F.was)));
   document.querySelectorAll('#f-zahler .chip').forEach(b=>b.classList.toggle('an',b.dataset.id===F.zahler));
   document.querySelectorAll('#f-fuer [data-a="f-fuer"]').forEach(b=>b.classList.toggle('an',F.fuer.includes(b.dataset.id)));
   const alle=personen().length&&F.fuer.length===personen().length,nurich=F.fuer.length===1&&F.fuer[0]===F.zahler,selbst=F.zahler===ichId();
@@ -890,6 +904,7 @@ function formKlick(a,el){
   else if(a==='f-dranwahl'){const nur=F.fuer.length===1&&F.fuer[0]===F.zahler;F.zahler=el.dataset.id;if(nur)F.fuer=[F.zahler]}
   else if(a==='f-ungleich'){F.ungleich=!F.ungleich}
   else if(a==='f-teil'){F.teil=el.dataset.m}
+  else if(a==='f-sorte'){F.was=F.was===el.dataset.s?'':el.dataset.s;$('#f-was').value=F.was}
   else if(a==='f-schloss'){const id=el.dataset.id;if(F.fix[id]!=null)delete F.fix[id];else{const v=fixVerteilung(fTotal());F.fix[id]=r2(Math.max(0,v.b[id]))}}
   else if(a==='f-ant'){const id=el.dataset.id;F.anteile[id]=Math.max(1,fAnteil(id)+(+el.dataset.d))}
   else if(a==='f-schnell'){const x=F.schnell[+el.dataset.i];if(x){F.was=x.was;$('#f-was').value=x.was;F.getraenk=istGetraenk(x);F.preisGetippt=false;
