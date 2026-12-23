@@ -306,10 +306,14 @@ const GROESSEN=[0.33,0.5];
 const fehler=e=>toast('Hat nicht geklappt: '+(e?.code||e?.message||e));
 
 /* ---------- Firebase ---------- */
-function ladeSkript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
+function ladeSkript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;
+  const t=setTimeout(()=>{s.remove();no(new Error('Zeitüberschreitung'))},15000);
+  s.onload=()=>{clearTimeout(t);ok()};s.onerror=e=>{clearTimeout(t);s.remove();no(e)};document.head.appendChild(s)})}
 async function ladeFirebase(){
   if(fb.db)return;
-  for(const f of['app','firestore'])await ladeSkript(`https://www.gstatic.com/firebasejs/10.12.0/firebase-${f}-compat.js`);
+  const u=f=>`https://www.gstatic.com/firebasejs/10.12.0/firebase-${f}-compat.js`;
+  if(!window.firebase)await ladeSkript(u('app'));
+  if(!window.firebase.firestore)await ladeSkript(u('firestore'));
   if(!firebase.apps.length)firebase.initializeApp(window.FIREBASE_CONFIG);
   fb.db=firebase.firestore();
   try{await fb.db.enablePersistence({synchronizeTabs:true})}catch(e){}
@@ -1130,6 +1134,7 @@ document.addEventListener('click',e=>{
     case 'zahlt':fb.db.collection(`${pfad()}/zahlungen`).add({von:el.dataset.von,an:el.dataset.an,betrag:zahl(el.dataset.b),zeit:Date.now(),erfasstVon:ichId()}).catch(fehler);toast('Abgehakt');break;
     case 'zahlungweg':fb.db.doc(`${pfad()}/zahlungen/${el.dataset.id}`).delete().catch(fehler);break;
     case 'loeschja':loeschJa(el.dataset.id);break;
+    case 'nochmals':startVersuch=0;starte();break;
     case 'rechname':rechnungUmbenennen(el.dataset.rid);break;
     case 'rechweg':rechnungLoeschen(el.dataset.rid);break;
     case 'abschluesse':if(confirm(`Trip «${S.info.name}» abschliessen? Er kommt ins Archiv und kann wieder geöffnet werden.`))abschliessen();break;
@@ -1143,14 +1148,29 @@ addEventListener('online',()=>S.code&&render());addEventListener('offline',()=>S
 document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const id=e.target.id;if(id==='codefeld')codeOk();else if(id==='neuname')ichBiNeu();else if(id==='personneu')document.querySelector('[data-a="persondezue"]')?.click()});
 
 /* ---------- Start ---------- */
+let startVersuch=0,startLaeuft=false,startTimer;
 (async()=>{
   if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
   const q=new URLSearchParams(location.search),t=normCode(q.get('t'));
   if(gueltig(t)){merkTrip(t);ls.set('pf_aktiv',t);history.replaceState(null,'',location.pathname)}
   render();
-  try{await ladeFirebase()}catch(e){$('#app').innerHTML='<div class="laden">Keine Verbindung. Versuch es nochmals.</div>';return}
-  oeffne(ls.get('pf_aktiv'));
+  starte();
 })();
+// Firebase laden; klappt es nicht (schlechtes Netz), selbst nochmals versuchen statt hängen zu bleiben
+async function starte(){
+  if(fb.db||startLaeuft)return;startLaeuft=true;clearTimeout(startTimer);
+  try{await ladeFirebase()}
+  catch(e){
+    startLaeuft=false;startVersuch++;
+    const warte=Math.min(30,2*startVersuch);
+    $('#app').innerHTML=`<div class="laden">Verbindung wird aufgebaut …<br><small style="opacity:.7">Neuer Versuch in ${warte} s</small><br><br><button class="btn" data-a="nochmals" style="max-width:240px;margin:0 auto">Jetzt nochmals</button></div>`;
+    startTimer=setTimeout(starte,warte*1000);return;
+  }
+  startLaeuft=false;startVersuch=0;
+  oeffne(ls.get('pf_aktiv'));
+}
+addEventListener('online',()=>{if(!fb.db)starte()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!fb.db)starte()});
 document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});
 </script>
 </body>
