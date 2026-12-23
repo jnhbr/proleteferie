@@ -52,6 +52,12 @@ html.fest,html.fest body{height:100%;min-height:0;overflow:hidden;overscroll-beh
 html.fest body{position:fixed;inset:0;width:100%}
 .wrap.bar>*{flex:none}
 .wrap.bar>.felder{flex:1 1 0;min-height:0;aspect-ratio:auto;max-height:calc((min(100vw,520px) - 32px)*1.75)}
+/* Bier gross links über alle drei Zeilen, die anderen drei Drinks rechts übereinander */
+.felder{grid-template-columns:1.4fr 1fr;grid-template-rows:repeat(3,1fr)}
+.felder .kachel:first-child{grid-row:1/4}
+.felder .kachel:not(:first-child) .kn{font-size:20px;left:10px;bottom:8px}
+.felder .kachel:not(:first-child) .kz{top:8px;right:9px;font-size:12px}
+.felder .kachel:first-child .kn{font-size:34px}
 /* Symbolzeile unter den Getränken */
 .zellen{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;margin-top:2px}
 .zelle{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;height:66px;background:#141412;border:1px solid var(--linie);color:var(--text);font:800 14px/1 var(--kopf);text-transform:uppercase;letter-spacing:.02em}
