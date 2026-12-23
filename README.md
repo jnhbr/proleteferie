@@ -29,5 +29,6 @@ Live: https://jnhbr.github.io/proleteferie/ · Repo: `jnhbr/proleteferie` (GitHu
 - Offline: Firestore-Persistenz (Einträge in der Bar ohne Netz werden später synchronisiert) + Service Worker `sw.js` (bei neuen Dateien Cache-Version erhöhen).
 - Bilder: Higgsfield `nano_banana_pro`, Studiofoto auf Schwarz. Liste `design/_bauen/bilder.tsv`, erzeugen mit `design/_bauen/erzeugen.sh` (überspringt Fertiges), Originale in `design/roh/` (nicht im Repo), Web-Versionen in `img/` (sips -Z 900 bzw. 500, JPEG q72).
   Icon mit `design/_bauen/mst_monogramm.png` als Referenz.
-- Fehlt ein Kachelbild (`img/uber.jpg`, `img/unterkunft.jpg`), zeigt die Kachel nur den Namen.
+- Uber, Unterkunft und Aperol (ohne Olive) am 23.12.2026 mit Gemini (Nano Banana, gratis, gemini.google.com → Werkzeug «Bild erstellen») erzeugt, gleicher Prompt-Stil; Gemini liefert 3:4 statt 4:5 → mit `sips -c` zuschneiden. Altes Aperol mit Olive in `design/roh/_backup/`.
+- Fehlt ein Kachelbild, zeigt die Kachel nur den Namen.
 - Lokal testen: `python3 -m http.server 8791`
