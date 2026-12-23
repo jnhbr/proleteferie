@@ -211,6 +211,15 @@ button.q-zeile.halten{background:rgba(201,68,47,.14)}
 .offline{margin-top:10px;padding:8px 12px;border:1px solid var(--gelb);color:var(--gelb);font:600 12px var(--mono);letter-spacing:.04em}
 .anteil{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:6px 0;border-bottom:1px solid var(--linie)}
 .anteil .betr{font:400 13px var(--mono);color:var(--grau);min-width:70px;text-align:right}
+.anteil.fx{grid-template-columns:1fr 112px 44px;gap:8px}
+.fx-in{width:100%;height:42px;background:#000;border:1px solid var(--linie);color:var(--grau);font:400 16px var(--mono);text-align:right;padding:0 10px;border-radius:0;outline:none;-webkit-appearance:none}
+.fx-in:focus{border-color:var(--text);color:var(--text)}
+.fx.zu .fx-in{border-color:var(--gelb);color:var(--text)}
+.schloss{width:44px;height:42px;display:flex;align-items:center;justify-content:center;border:1px solid var(--linie);color:var(--grau)}
+.schloss svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.fx.zu .schloss{background:var(--gelb);border-color:var(--gelb);color:var(--grund)}
+.fx-hinweis{font:400 13px var(--mono);color:var(--grau);padding:8px 0 2px}
+.fx-hinweis.warn{color:var(--gelb)}
 .mini{display:grid;grid-template-columns:40px 40px 40px;border:1px solid var(--linie)}
 .mini button{height:38px;font:400 22px/1 var(--fliess)}
 .mini span{display:flex;align-items:center;justify-content:center;font:800 22px var(--kopf);border-left:1px solid var(--linie);border-right:1px solid var(--linie)}
@@ -404,6 +413,7 @@ function barHtml(){
 function fuerText(e){
   const ids=e.fuer||[];
   if(ids.length===1&&ids[0]===e.zahler)return 'sich selbst';
+  if(e.teilung==='betrag'&&e.anteile)return ids.map(id=>`${pname(id)} ${geld(e.betrag*anteilVon(e,id))}`).join(', ');
   if(e.anteile&&ids.some(id=>(e.anteile[id]??1)!==1))return ids.map(id=>pname(id)+((e.anteile[id]??1)!==1?' ×'+anz(e.anteile[id]):'')).join(', ');
   if(ids.length===personen().length&&personen().every(p=>ids.includes(p.id)))return 'alle';
   return ids.map(pname).join(', ');
@@ -756,8 +766,8 @@ function erfasse(kat,e){
   if(istZu())return toast('Der Trip ist abgeschlossen');
   const ich=ichId();if(!ich)return werBischDu();
   const K=KAT[kat],alle=personen().map(p=>p.id);
-  F=e?{id:e.id,kat,was:e.was||'',anzahl:e.anzahl||1,manuell:true,modus:'tot',preis:String(e.betrag),zahler:e.zahler,fuer:[...e.fuer],getraenk:istGetraenk(e),zeit:e.zeit,ungleich:!!e.anteile,anteile:{...(e.anteile||{})},groesse:e.groesse||null}
-     :{kat,was:'',anzahl:alle.length,manuell:false,modus:'stk',preis:'',zahler:ich,fuer:alle,getraenk:true,ungleich:false,anteile:{},groesse:kat==='bier'?ls.get('pf_biergr',0.5):null};
+  F=e?{id:e.id,kat,was:e.was||'',anzahl:e.anzahl||1,manuell:true,modus:'tot',preis:String(e.betrag),zahler:e.zahler,fuer:[...e.fuer],getraenk:istGetraenk(e),zeit:e.zeit,ungleich:!!e.anteile,teil:e.teilung==='betrag'?'fix':'ant',anteile:e.teilung==='betrag'?{}:{...(e.anteile||{})},fix:e.teilung==='betrag'?Object.fromEntries((e.fix||[]).filter(id=>e.anteile?.[id]!=null).map(id=>[id,e.anteile[id]])):{},groesse:e.groesse||null}
+     :{kat,was:'',anzahl:alle.length,manuell:false,modus:'stk',preis:'',zahler:ich,fuer:alle,getraenk:true,ungleich:false,teil:'ant',anteile:{},fix:{},groesse:kat==='bier'?ls.get('pf_biergr',0.5):null};
   if(!e){const p=preisVorschlag(kat);if(K.g&&p)F.preis=String(p)}
   const seen=new Set();F.schnell=kat==='anders'?S.ein.filter(x=>x.kat==='anders'&&x.was&&!seen.has(x.was.toLowerCase())&&seen.add(x.was.toLowerCase())).slice(0,8):[];
   if(!K.g&&kat!=='anders')F.modus='tot';
@@ -818,14 +828,54 @@ function formSync(){
   document.querySelectorAll('#f-gr [data-a="f-gr"]').forEach(b=>b.classList.toggle('an',!F.grAndere&&+b.dataset.g===F.groesse));
   const ga=document.querySelector('[data-a="f-grandere"]');if(ga){ga.classList.toggle('an',!!F.grAndere);ga.textContent=F.grAndere&&F.groesse?`Andere: ${String(F.groesse).replace('.',',')} l`:'Andere Menge';$('#f-grwert').style.display=F.grAndere?'':'none'}
   const ug=document.querySelector('[data-a="f-ungleich"]');ug.classList.toggle('an',F.ungleich);ug.style.display=n>1||F.ungleich?'':'none';
-  const sum=F.fuer.reduce((a,id)=>a+fAnteil(id),0);
-  $('#f-anteile').innerHTML=F.ungleich&&n?`<span class="lab">${F.kat==='unterkunft'?'Nächte pro Person':'Anteile pro Person'}</span>${F.fuer.map(id=>`<div class="anteil"><span>${esc(pname(id))}</span><span class="betr">${t>0?geld(t*fAnteil(id)/sum):''}</span><div class="mini"><button data-a="f-ant" data-id="${id}" data-d="-1" aria-label="Weniger">−</button><span>${anz(fAnteil(id))}</span><button data-a="f-ant" data-id="${id}" data-d="1" aria-label="Mehr">+</button></div></div>`).join('')}`:'';
+  fAnteileZeigen(t);
   const dr=$('#f-dran');dr.innerHTML='';
   if(g&&!F.id&&F.fuer.length>1&&!nurich){
     const sa=saldi(),kand=[...F.fuer].sort((a,b)=>(sa[a]||0)-(sa[b]||0)),min=sa[kand[0]]||0,max=Math.max(...F.fuer.map(id=>sa[id]||0));
     if(max-min>0.5)dr.innerHTML=kand[0]===F.zahler?`${esc(pname(kand[0]))} ist dran, passt.`:`Dran wäre: <button data-a="f-dranwahl" data-id="${kand[0]}">${esc(pname(kand[0]))}</button> (schuldet am meisten)`;
   }
 }
+// Ungleich teilen: Anteile (Gewichte) oder Beträge (fix mit Schloss, Rest gleich auf die anderen)
+const SCHLOSS_ZU='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+const SCHLOSS_AUF='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>';
+function fixVerteilung(t){
+  const zu=F.fuer.filter(id=>F.fix[id]!=null),frei=F.fuer.filter(id=>F.fix[id]==null);
+  const fest=zu.reduce((a,id)=>a+(+F.fix[id]||0),0),rest=t-fest,je=frei.length?rest/frei.length:0;
+  const b={};F.fuer.forEach(id=>b[id]=F.fix[id]!=null?(+F.fix[id]||0):je);
+  return{b,zu,frei,fest,rest,je};
+}
+function fixHinweis(t){
+  const v=fixVerteilung(t);
+  if(!v.zu.length)return{txt:'Betrag eintippen: die Person bekommt ein Schloss, der Rest wird auf die anderen verteilt.',warn:false};
+  if(v.rest<-0.004)return{txt:`Die festen Beträge sind ${geld(-v.rest)} höher als das Total.`,warn:true};
+  if(!v.frei.length&&Math.abs(v.rest)>0.004)return{txt:`Alle haben ein Schloss, es fehlen noch ${geld(v.rest)}. Ein Schloss öffnen oder Beträge anpassen.`,warn:true};
+  return{txt:v.frei.length?`Fest ${geld(v.fest)} · Rest ${geld(v.rest)} auf ${v.frei.length} ${v.frei.length===1?'Person':'Personen'}`:'Alle Beträge fest, Total stimmt.',warn:false};
+}
+function fAnteileZeigen(t){
+  const box=$('#f-anteile'),n=F.fuer.length;
+  if(!F.ungleich||!n){box.innerHTML='';return}
+  if(F.teil==='fix'&&box.contains(document.activeElement)&&document.activeElement.matches('.fx-in'))return fixWerte(t);
+  const seg=`<div class="seg" style="margin-top:12px"><button data-a="f-teil" data-m="ant" class="${F.teil!=='fix'?'an':''}">${F.kat==='unterkunft'?'Nächte':'Anteile'}</button><button data-a="f-teil" data-m="fix" class="${F.teil==='fix'?'an':''}">Beträge</button></div>`;
+  if(F.teil==='fix'){
+    const v=fixVerteilung(t),h=fixHinweis(t);
+    box.innerHTML=`${seg}${F.fuer.map(id=>{const zu=F.fix[id]!=null;return `<div class="anteil fx ${zu?'zu':''}" data-fx="${id}"><span>${esc(pname(id))}</span><input class="fx-in" data-fxin="${id}" inputmode="decimal" autocomplete="off" aria-label="Betrag für ${esc(pname(id))}" value="${t>0||zu?geld(Math.max(0,v.b[id])):''}"><button class="schloss" data-a="f-schloss" data-id="${id}" aria-label="${zu?'Schloss öffnen':'Betrag festhalten'}">${zu?SCHLOSS_ZU:SCHLOSS_AUF}</button></div>`}).join('')}<div class="fx-hinweis ${h.warn?'warn':''}">${esc(h.txt)}</div>`;
+    return;
+  }
+  const sum=F.fuer.reduce((a,id)=>a+fAnteil(id),0);
+  box.innerHTML=`${seg}${F.fuer.map(id=>`<div class="anteil"><span>${esc(pname(id))}</span><span class="betr">${t>0?geld(t*fAnteil(id)/sum):''}</span><div class="mini"><button data-a="f-ant" data-id="${id}" data-d="-1" aria-label="Weniger">−</button><span>${anz(fAnteil(id))}</span><button data-a="f-ant" data-id="${id}" data-d="1" aria-label="Mehr">+</button></div></div>`).join('')}`;
+}
+// Während man tippt: nur die anderen Felder nachführen, damit der Fokus bleibt
+function fixWerte(t){
+  const v=fixVerteilung(t),h=fixHinweis(t),akt=document.activeElement;
+  document.querySelectorAll('#f-anteile [data-fx]').forEach(z=>{const id=z.dataset.fx,zu=F.fix[id]!=null;z.classList.toggle('zu',zu);
+    const b=z.querySelector('.schloss');b.innerHTML=zu?SCHLOSS_ZU:SCHLOSS_AUF;b.setAttribute('aria-label',zu?'Schloss öffnen':'Betrag festhalten');
+    const i=z.querySelector('.fx-in');if(i!==akt)i.value=t>0||zu?geld(Math.max(0,v.b[id])):''});
+  const hi=document.querySelector('#f-anteile .fx-hinweis');if(hi){hi.textContent=h.txt;hi.classList.toggle('warn',h.warn)}
+}
+document.addEventListener('input',e=>{const el=e.target;if(!F||!el.matches?.('[data-fxin]'))return;const id=el.dataset.fxin;
+  if(el.value.trim()==='')delete F.fix[id];else F.fix[id]=zahl(el.value);formSync()});
+document.addEventListener('focusout',e=>{if(F&&e.target.matches?.('[data-fxin]'))setTimeout(()=>{if(F&&!document.activeElement?.matches?.('[data-fxin]'))fAnteileZeigen(fTotal())},0)});
+document.addEventListener('focusin',e=>{if(e.target.matches?.('[data-fxin]'))setTimeout(()=>e.target.select?.(),0)});
 function formKlick(a,el){
   if(a==='f-minus'){F.anzahl=Math.max(1,F.anzahl-1);F.manuell=true}
   else if(a==='f-plus'){F.anzahl++;F.manuell=true}
@@ -835,6 +885,8 @@ function formKlick(a,el){
   else if(a==='f-gr'){F.grAndere=false;F.groesse=+el.dataset.g;ls.set('pf_biergr',F.groesse);if(!F.preisGetippt&&!F.id){const p=preisVorschlag('bier');if(p){F.preis=String(p);$('#f-preis').value=F.preis}}}
   else if(a==='f-dranwahl'){const nur=F.fuer.length===1&&F.fuer[0]===F.zahler;F.zahler=el.dataset.id;if(nur)F.fuer=[F.zahler]}
   else if(a==='f-ungleich'){F.ungleich=!F.ungleich}
+  else if(a==='f-teil'){F.teil=el.dataset.m}
+  else if(a==='f-schloss'){const id=el.dataset.id;if(F.fix[id]!=null)delete F.fix[id];else{const v=fixVerteilung(fTotal());F.fix[id]=r2(Math.max(0,v.b[id]))}}
   else if(a==='f-ant'){const id=el.dataset.id;F.anteile[id]=Math.max(1,fAnteil(id)+(+el.dataset.d))}
   else if(a==='f-schnell'){const x=F.schnell[+el.dataset.i];if(x){F.was=x.was;$('#f-was').value=x.was;F.getraenk=istGetraenk(x);F.preisGetippt=false;
     const pr=S.info.preise?.['a:'+x.was.toLowerCase()];if(F.getraenk){F.modus='stk';F.preis=String(pr??r2(x.betrag/(x.anzahl||1)))}else{F.modus='tot';F.preis=String(x.betrag)}$('#f-preis').value=F.preis}}
@@ -853,7 +905,12 @@ function speichere(){
   if(!F.zahler)return toast('Wer hat bezahlt?');
   if(!F.fuer.length)return toast('Für wen ist es?');
   const doc={kat:F.kat,was:F.was.trim(),anzahl:g?F.anzahl:1,betrag,zahler:F.zahler,fuer:F.fuer,getraenk:g,zeit:F.zeit||Date.now(),von:ichId(),geaendert:Date.now()};
-  if(F.ungleich&&F.fuer.some(id=>fAnteil(id)!==1))doc.anteile=Object.fromEntries(F.fuer.map(id=>[id,fAnteil(id)]));
+  if(F.ungleich&&F.teil==='fix'&&F.fuer.some(id=>F.fix[id]!=null)){
+    const h=fixHinweis(betrag);if(h.warn)return toast(h.txt);
+    const v=fixVerteilung(betrag),zu=F.fuer.filter(id=>F.fix[id]!=null);
+    doc.anteile=Object.fromEntries(F.fuer.map(id=>[id,Math.round(Math.max(0,v.b[id])*10000)/10000]));doc.teilung='betrag';doc.fix=zu;
+  }
+  else if(F.ungleich&&F.teil!=='fix'&&F.fuer.some(id=>fAnteil(id)!==1))doc.anteile=Object.fromEntries(F.fuer.map(id=>[id,fAnteil(id)]));
   if(F.kat==='bier'&&F.grAndere&&!F.groesse)return toast('Bitte die Menge pro Glas eingeben');
   if(F.kat==='bier'&&F.groesse){doc.groesse=F.groesse;doc.liter=Math.round(F.groesse*doc.anzahl*1000)/1000}
   const alt=F.id&&S.ein.find(y=>y.id===F.id);
@@ -982,6 +1039,7 @@ function rKlick(a,el){
 }
 function rSpeichere(){
   if(!R.zahler)return toast('Wer hat bezahlt?');
+  if(!R.ort.trim()){const f=document.querySelector('.r-ort');f?.scrollIntoView({block:'center'});f?.focus();return toast('Wie heisst das Lokal? Der Name steht dann im Verlauf.')}
   const ps=R.posten.filter(p=>p.betrag>0);
   if(!ps.length)return toast('Keine Posten mit Betrag');
   const ohne=ps.find(p=>!p.was.trim());if(ohne)return toast('Ein Posten hat keinen Namen');
