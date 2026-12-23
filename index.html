@@ -58,7 +58,7 @@ input{font:inherit}
 .kachel.ohnebild{background:#161614;border:1px solid var(--linie)}
 .kachel.ohnebild::after{display:none}
 .kachel.ohnebild .kn{top:50%;bottom:auto;transform:translateY(-50%);text-align:center;left:0;right:0}
-.zu .kachel,.zu .anders{opacity:.35;pointer-events:none}
+.zu .kachel,.zu .anders,.zu .foto-knopf{opacity:.35;pointer-events:none}
 .anders{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;margin-top:2px;background:var(--gelb);color:var(--grund);font:800 23px/1 var(--kopf);text-transform:uppercase;padding:20px}
 .anders .plus{font-size:30px;line-height:.7}
 
@@ -203,11 +203,31 @@ button.q-zeile.halten{background:rgba(201,68,47,.14)}
 .rb-bild{display:block;width:100%;margin-top:14px;border:1px solid var(--linie)}
 a.btn{color:var(--text);text-decoration:none}
 .laden{padding:80px 0;text-align:center;color:var(--grau);font-family:var(--mono)}
+.foto-knopf{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;margin-top:8px;border:1px solid var(--linie);color:var(--text);font:800 19px/1 var(--kopf);text-transform:uppercase;padding:17px}
+.foto-knopf svg{width:22px;height:22px;stroke:var(--gelb);fill:none;stroke-width:1.8}
+.r-lade{padding:40px 0;text-align:center;font-family:var(--mono)}
+.r-hinweis{margin:10px 0 0;padding:10px 12px;border:1px solid var(--gelb);color:var(--text);font-size:14px}
+.r-posten{padding:12px 0;border-bottom:1px solid var(--linie)}
+.r-zeile{display:grid;grid-template-columns:1fr 96px 36px;gap:6px;align-items:center}
+.r-zeile .feld{padding:10px;font-size:16px}
+.r-betr{text-align:right;font-family:var(--mono)!important}
+.r-weg{font-size:24px;color:var(--grau);height:40px}
+.r-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
+.r-orig{flex:1 1 100%;font:400 12px var(--mono);color:var(--grau)}
+.r-kat{background:#000;color:var(--text);border:1px solid var(--linie);font:600 16px var(--fliess);padding:8px 10px;border-radius:0;-webkit-appearance:none}
+.r-meta .mini span{display:flex;align-items:center;justify-content:center;font:400 14px var(--mono)}
+.r-fuer .chip{padding:9px 12px;font-size:14px}
+.r-trink{display:grid;grid-template-columns:1fr 110px;gap:10px;align-items:center;margin-top:14px}
+.r-trink small{display:block;color:var(--grau);font-size:12px;margin-top:3px}
+.r-summe{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;margin:16px 0 12px;padding-top:12px;border-top:1px solid var(--text)}
+.r-summe b{font:600 20px var(--mono);color:var(--gelb)}
+.r-summe em{flex:1 1 100%;font-style:normal;font-size:13px;color:var(--rot);margin-top:6px}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <div id="toast" class="toast"></div>
+<input type="file" id="r-datei" accept="image/*" hidden>
 <script>
 const KAT={
   bier:{n:'Bier',g:1,img:'img/bier.jpg',bsp:'z. B. Quöllfrisch, Pale Ale'},
@@ -358,7 +378,8 @@ function barHtml(){
   return `${saldoHtml()}
   <div class="gross">${GROSS.map(kachel).join('')}</div>
   <div class="klein">${KLEIN.map(kachel).join('')}</div>
-  <button class="anders" data-a="erfasse" data-k="anders"><span class="plus">+</span> Etwas anderes</button>`;
+  <button class="anders" data-a="erfasse" data-k="anders"><span class="plus">+</span> Etwas anderes</button>
+  ${rechnungAn()?`<button class="foto-knopf" data-a="rechnung"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Rechnung fotografieren</button>`:''}`;
 }
 function fuerText(e){
   const ids=e.fuer||[];
@@ -768,6 +789,119 @@ function bietAn(doc){
     ['Rückgängig',()=>{ref.delete().catch(fehler);toast('Rückgängig gemacht')}],
     ['Nochmals',()=>bietAn({...doc,zeit:Date.now(),geaendert:Date.now()})]]);
 }
+/* ---------- Rechnung fotografieren ---------- */
+// Foto → Worker (Gemini) → Prüfliste → ein normaler Eintrag pro Posten (gemeinsame rechnung-ID), Trinkgeld gleich auf alle am Tisch.
+let R=null;
+const R_KATS=['bier','gin','espresso','aperol','essen','anders'];
+const rechnungAn=()=>!!window.RECHNUNG_URL||(/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&location.search.includes('mock'));
+const rZahlText=x=>x?String(x).replace('.',','):'';
+function rechnungStart(){
+  if(istZu())return toast('Der Trip ist abgeschlossen');
+  if(!ichId())return werBischDu();
+  if(window.RECHNUNG_URL&&!navigator.onLine)return toast('Zum Lesen der Rechnung braucht es Netz');
+  const d=$('#r-datei');d.value='';d.click();
+}
+$('#r-datei').addEventListener('change',e=>rechnungDatei(e.target.files[0]));
+function bildKlein(datei,max=1600){return new Promise((ok,no)=>{
+  const u=URL.createObjectURL(datei),i=new Image();
+  i.onload=()=>{const f=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*f);c.height=Math.round(i.height*f);
+    c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.82).split(',')[1])};
+  i.onerror=()=>{URL.revokeObjectURL(u);no(new Error('Bild nicht lesbar'))};i.src=u})}
+const rechnungMuster=()=>new Promise(ok=>setTimeout(()=>ok({waehrung:'EUR',total:78.5,trinkgeld:4,posten:[
+  {original:'Birra media x4',was:'Bier',kat:'bier',getraenk:true,anzahl:4,betrag:24,liter:.4},
+  {original:'Pizza Margherita x2',was:'Pizza Margherita',kat:'essen',getraenk:false,anzahl:2,betrag:17},
+  {original:'Spaghetti vongole',was:'Spaghetti mit Venusmuscheln',kat:'essen',getraenk:false,anzahl:1,betrag:14.5},
+  {original:'Spritz Aperol x2',was:'Aperol Spritz',kat:'aperol',getraenk:true,anzahl:2,betrag:13},
+  {original:'Acqua nat. 1L',was:'Mineralwasser',kat:'anders',getraenk:true,anzahl:1,betrag:6}]}),700));
+async function rechnungDatei(datei){
+  if(!datei)return;
+  sheet(`${kopfS('Rechnung',false)}<p class="text r-lade">Rechnung wird gelesen …</p>`,{fest:true,typ:'rechnung'});
+  try{
+    const bild=await bildKlein(datei);let d;
+    if(!window.RECHNUNG_URL)d=await rechnungMuster();
+    else{const r=await fetch(window.RECHNUNG_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({bild,typ:'image/jpeg'})});
+      d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.fehler||'Fehler '+r.status)}
+    if(!d.posten?.length)throw new Error('keine Posten gefunden');
+    rechnungSheet(d);
+  }catch(e){R=null;schliesse();toast(navigator.onLine?'Rechnung nicht gelesen: '+e.message:'Zum Lesen der Rechnung braucht es Netz')}
+}
+function rechnungSheet(d){
+  const alle=personen().map(p=>p.id);
+  sheet('<div id="r-inhalt"></div>',{fest:true,typ:'rechnung'});
+  R={wg:String(d.waehrung||'').toUpperCase(),total:r2(+d.total||0),trink:r2(+d.trinkgeld||0),zahler:ichId(),
+    posten:d.posten.map(p=>({original:p.original||'',was:p.was||p.original||'',kat:R_KATS.includes(p.kat)?p.kat:'anders',getraenk:!!p.getraenk,anzahl:p.anzahl>0?p.anzahl:1,betrag:r2(+p.betrag||0),liter:p.liter>0?p.liter:0,fuer:[...alle]}))};
+  rRender();
+}
+function rRender(){
+  const box=$('#r-inhalt');if(!box||!R)return;
+  const pers=personen(),andereWg=R.wg&&R.wg!==wg();
+  box.innerHTML=`${kopfS('Rechnung',false)}
+  ${andereWg?`<p class="r-hinweis">Die Rechnung ist in ${esc(R.wg)}, der Trip in ${esc(wg())}. Die Beträge werden so übernommen – bei Bedarf anpassen.</p>`:''}
+  <span class="lab">Wer hat bezahlt?</span>
+  <div class="chips">${pers.map(p=>`<button class="chip${R.zahler===p.id?' an':''}" data-a="r-zahler" data-id="${p.id}">${esc(p.name)}</button>`).join('')}</div>
+  <span class="lab">Wer hatte was?</span>
+  ${R.posten.map((p,i)=>`<div class="r-posten">
+    <div class="r-zeile"><input class="feld" data-r="was" data-i="${i}" value="${esc(p.was)}" placeholder="Was?" aria-label="Posten" autocomplete="off"><input class="feld r-betr" data-r="betrag" data-i="${i}" inputmode="decimal" value="${rZahlText(p.betrag)}" placeholder="0,00" aria-label="Betrag"><button class="r-weg" data-a="r-weg" data-i="${i}" aria-label="Posten entfernen">×</button></div>
+    <div class="r-meta">${p.original&&p.original!==p.was?`<span class="r-orig">${esc(p.original)}</span>`:''}
+      <select class="r-kat" data-r="kat" data-i="${i}" aria-label="Kategorie">${R_KATS.map(k=>`<option value="${k}"${p.kat===k?' selected':''}>${esc(KAT[k].n)}</option>`).join('')}</select>
+      <span class="mini"><button data-a="r-anz" data-i="${i}" data-d="-1" aria-label="Weniger">−</button><span>${anz(p.anzahl)}×</span><button data-a="r-anz" data-i="${i}" data-d="1" aria-label="Mehr">+</button></span></div>
+    <div class="chips r-fuer"><button class="chip dunkel${p.fuer.length===pers.length?' an':''}" data-a="r-alle" data-i="${i}">Alle</button>${pers.map(x=>`<button class="chip${p.fuer.includes(x.id)?' an':''}" data-a="r-fuer" data-i="${i}" data-id="${x.id}">${esc(x.name)}</button>`).join('')}</div>
+  </div>`).join('')}
+  <button class="btn leise" data-a="r-neu">+ Posten hinzufügen</button>
+  <div class="r-trink"><span>Trinkgeld / Service<small>gleich auf alle am Tisch</small></span><input class="feld r-betr" data-r="trink" inputmode="decimal" value="${rZahlText(R.trink)}" placeholder="0,00" aria-label="Trinkgeld"></div>
+  <div class="r-summe" id="r-summe"></div>
+  <button class="btn gelb" data-a="r-speichere">Alles eintragen</button>
+  <button class="btn leise" data-a="r-zu" style="margin-top:6px">Abbrechen</button>`;
+  rSumme();
+}
+function rSumme(){
+  const el=$('#r-summe');if(!el||!R)return;
+  const s=r2(R.posten.reduce((a,p)=>a+p.betrag,0)+R.trink),diff=R.total?r2(R.total-s):0;
+  el.innerHTML=`<span>Total</span><b>${esc(wg())} ${geld(s)}</b>${Math.abs(diff)>=0.05?`<em>Auf der Rechnung: ${geld(R.total)} – ${diff>0?'es fehlen':'zu viel'} ${geld(Math.abs(diff))}</em>`:''}`;
+}
+function rFeld(e){
+  const el=e.target.closest('[data-r]');if(!el||!R)return;
+  const k=el.dataset.r,p=R.posten[+el.dataset.i];
+  if(k==='was')p.was=el.value;
+  else if(k==='betrag')p.betrag=r2(zahl(el.value));
+  else if(k==='trink')R.trink=r2(zahl(el.value));
+  else if(k==='kat'){p.kat=el.value;p.getraenk=KAT[el.value].g?true:el.value==='essen'?false:p.getraenk}
+  rSumme();
+}
+document.addEventListener('input',rFeld);document.addEventListener('change',rFeld);
+function rKlick(a,el){
+  if(!R)return schliesse();
+  const i=+el.dataset.i,p=R.posten[i],alle=personen().map(x=>x.id);
+  if(a==='r-zahler')R.zahler=el.dataset.id;
+  else if(a==='r-fuer'){const id=el.dataset.id;p.fuer=p.fuer.includes(id)?p.fuer.filter(x=>x!==id):[...p.fuer,id]}
+  else if(a==='r-alle')p.fuer=p.fuer.length===alle.length?[]:[...alle];
+  else if(a==='r-anz'){const n=Math.max(1,p.anzahl+ +el.dataset.d);if(p.betrag)p.betrag=r2(p.betrag/p.anzahl*n);p.anzahl=n}
+  else if(a==='r-weg')R.posten.splice(i,1);
+  else if(a==='r-neu')R.posten.push({original:'',was:'',kat:'anders',getraenk:false,anzahl:1,betrag:0,liter:0,fuer:[...alle]});
+  else if(a==='r-zu'){R=null;return schliesse()}
+  else if(a==='r-speichere')return rSpeichere();
+  rRender();
+}
+function rSpeichere(){
+  if(!R.zahler)return toast('Wer hat bezahlt?');
+  const ps=R.posten.filter(p=>p.betrag>0);
+  if(!ps.length)return toast('Keine Posten mit Betrag');
+  const ohne=ps.find(p=>!p.was.trim());if(ohne)return toast('Ein Posten hat keinen Namen');
+  const leer=ps.find(p=>!p.fuer.length);if(leer)return toast(`Wer hatte «${leer.was}»?`);
+  const rech=rid(8),jetzt=Date.now(),von=ichId(),col=fb.db.collection(`${pfad()}/eintraege`),batch=fb.db.batch(),refs=[];
+  const neu=doc=>{const ref=col.doc();batch.set(ref,doc);refs.push(ref)};
+  ps.forEach((p,i)=>{
+    const g=p.kat==='anders'?!!p.getraenk:!!KAT[p.kat].g,was=p.was.trim();
+    const doc={kat:p.kat,was:was===KAT[p.kat].n?'':was,anzahl:g?p.anzahl:1,betrag:r2(p.betrag),zahler:R.zahler,fuer:p.fuer,getraenk:g,zeit:jetzt+i,von,geaendert:jetzt,rechnung:rech};
+    if(p.kat==='bier'&&p.liter>0){doc.groesse=p.liter;doc.liter=Math.round(p.liter*doc.anzahl*1000)/1000}
+    neu(doc);
+  });
+  if(R.trink>0){const tisch=[...new Set(ps.flatMap(p=>p.fuer))];
+    neu({kat:'anders',was:'Trinkgeld',anzahl:1,betrag:R.trink,zahler:R.zahler,fuer:tisch,getraenk:false,zeit:jetzt+ps.length,von,geaendert:jetzt,rechnung:rech})}
+  batch.commit().catch(fehler);
+  R=null;schliesse();
+  toast(`Rechnung eingetragen (${refs.length} Posten)`,[['Rückgängig',()=>{const b=fb.db.batch();refs.forEach(r=>b.delete(r));b.commit().catch(fehler);toast('Rückgängig gemacht')}]]);
+}
 /* Gedrückt halten im Verlauf: Löschen */
 let halteT=null,halteEl=null,halteXY=null,halteSchluck=false;
 function halteStop(){clearTimeout(halteT);halteT=null;halteEl?.classList.remove('halten');halteEl=null}
@@ -809,10 +943,12 @@ async function abschliessen(){
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-a]');if(!el)return;const a=el.dataset.a;
   if(a.startsWith('f-'))return formKlick(a,el);
+  if(a.startsWith('r-'))return rKlick(a,el);
   switch(a){
     case 'zu':schliesse();break;
     case 'ansicht':S.ansicht=el.dataset.v;render();scrollTo(0,0);break;
     case 'erfasse':erfasse(el.dataset.k);break;
+    case 'rechnung':rechnungStart();break;
     case 'bearbeite':{const x=S.ein.find(y=>y.id===el.dataset.id);if(x){if(istZu())return toast('Der Trip ist abgeschlossen');erfasse(x.kat,x)}break}
     case 'teile':teilen();break;
     case 'linkteile':linkTeile(false);break;

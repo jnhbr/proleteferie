@@ -1,0 +1,9 @@
+name = "proleteferie-rechnung"
+main = "rechnung.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+MODELL = "gemini-3.5-flash-lite"
+
+# Schlüssel nie hier eintragen, sondern einmalig im Terminal:
+#   cd worker && npx wrangler secret put GEMINI_KEY

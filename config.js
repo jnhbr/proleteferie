@@ -9,3 +9,6 @@ window.FIREBASE_CONFIG = {
   appId: "1:969268852046:web:01a4ab4a267681f72f1a1f"
 };
 window.APP_URL = "https://jnhbr.github.io/proleteferie/";
+
+// Adresse des Rechnungs-Workers (worker/). Leer = Knopf «Rechnung fotografieren» ausgeblendet.
+window.RECHNUNG_URL = "https://proleteferie-rechnung.jnhbr97.workers.dev";

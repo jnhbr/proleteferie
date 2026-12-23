@@ -20,6 +20,7 @@ Live: https://jnhbr.github.io/proleteferie/ · Repo: `jnhbr/proleteferie` (GitHu
 - Plus-Saldo grün
 - QR-Code im Teilen-Fenster (qrcode-generator von jsDelivr)
 - Teilen per Link `?t=CODE` oder 6-stelligen Code; kein Login, man tippt auf seinen Namen
+- **Rechnung fotografieren** (Knopf unter «Etwas anderes»): Foto → Worker → Gemini liest die Posten (übersetzt auf Deutsch, Kategorie Bier/Gin/Espresso/Aperol/Essen/Anderes, Bier-Menge) → Prüfliste: wer bezahlt, pro Posten antippen wer ihn hatte (Standard alle), Beträge/Anzahl änderbar, Summenkontrolle gegen das Rechnungstotal, Hinweis bei anderer Währung → ein normaler Eintrag pro Posten (`rechnung:<id>`), Trinkgeld/Service als «Trinkgeld» gleich auf alle am Tisch. Knopf nur sichtbar, wenn `RECHNUNG_URL` in `config.js` gesetzt ist; lokal mit `?mock` (Muster-Rechnung, kein Worker nötig).
 
 ## Technik
 - Eine Datei `index.html` (Vanilla JS), Texte auf Hochdeutsch (Schweizer Rechtschreibung), Design: Barkarte (schwarz, MST-Gelb #fff139) + Quittung (Papier, IBM Plex Mono)
@@ -32,3 +33,4 @@ Live: https://jnhbr.github.io/proleteferie/ · Repo: `jnhbr/proleteferie` (GitHu
 - Uber, Unterkunft und Aperol (ohne Olive) am 23.12.2026 mit Gemini (Nano Banana, gratis, gemini.google.com → Werkzeug «Bild erstellen») erzeugt, gleicher Prompt-Stil; Gemini liefert 3:4 statt 4:5 → mit `sips -c` zuschneiden. Altes Aperol mit Olive in `design/roh/_backup/`.
 - Fehlt ein Kachelbild, zeigt die Kachel nur den Namen.
 - Lokal testen: `python3 -m http.server 8791`
+- Worker `worker/` (Cloudflare, gratis): `rechnung.js` hält den Gemini-Schlüssel (Secret `GEMINI_KEY`, nie im Repo), erlaubt nur jnhbr.github.io + localhost:8791. Adresse `https://proleteferie-rechnung.jnhbr97.workers.dev` (Cloudflare-Konto jnhbr97, gleiches Konto wie `rezepte-ki`). Modell in `wrangler.toml` (`MODELL`, seit 23.12.2026 `gemini-3.5-flash-lite`; `gemini-2.5-flash` gibt es für neue Schlüssel nicht mehr), bei Überlastung (503) bis zu 4 Versuche. Gemini-Schlüssel aus AI Studio im Projekt **meine-r** (Kostenlose Stufe; für ein neues Projekt ist das Kontingent voll). Wrangler liegt lokal in `worker/node_modules` als **Version 3** (Wrangler 4 braucht Node ≥ 22, Mac hat Node 20): Deploy `cd worker && ./node_modules/.bin/wrangler deploy`, Schlüssel `./node_modules/.bin/wrangler secret put GEMINI_KEY`. Test von der Kommandozeile braucht eine Browser-User-Agent, sonst blockt Cloudflare (Fehler 1010). Google darf Eingaben der Gratisstufe auswerten.
