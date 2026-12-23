@@ -72,6 +72,14 @@ html.fest body{position:fixed;inset:0;width:100%}
   .kachel .kz{font-size:11px}
   .zelle{height:56px;gap:5px;font-size:12px}.zelle svg{width:19px;height:19px}
 }
+.kachel.eigen{background:#141412;border:1px solid var(--linie)}
+.kachel.eigen::after{display:none}
+.kachel.eigen .kn{color:var(--text)}
+.kachel.eigen::before{content:'';position:absolute;left:10px;top:12px;width:22px;height:3px;background:var(--gelb)}
+.kachel-wahl{display:grid;gap:8px}
+.bingo{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;font-size:15px;padding-bottom:6px}
+.bingo .b-tit{grid-column:1/-1;font:600 11px/1 var(--fliess);letter-spacing:.14em;text-transform:uppercase;color:var(--grau);margin-top:6px}
+.bingo .b-ja{color:var(--gelb)}.bingo .b-nein{color:var(--grau)}
 /* Symbolzeile unter den Getränken */
 .zellen{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;margin-top:2px}
 .zelle{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;height:66px;background:#141412;border:1px solid var(--linie);color:var(--text);font:800 14px/1 var(--kopf);text-transform:uppercase;letter-spacing:.02em}
@@ -372,16 +380,32 @@ function ausgleich(s){
 }
 const istGetraenk=e=>e.getraenk??!!KAT[e.kat]?.g;
 // Biersorte aus «was»: «Weizenbier», «Weizen», «weizen » → ein Schlüssel; leer/«Bier» = keine Angabe
-const sorteKey=w=>{let x=String(w||'').trim().toLowerCase().replace(/\s+/g,' ');x=x.replace(/\bvom fass\b/,'').replace(/\s*bier$/,'').replace(/^bier\s*/,'').trim();return x};
-const sorteVon=e=>GROSS.includes(e.kat)&&sorteKey(e.was)?sorteKey(e.was):null;
-function sortenNamen(kat='bier'){const n={};for(const e of [...S.ein].sort((a,b)=>a.zeit-b.zeit)){if(e.kat!==kat)continue;const k=sorteVon(e);if(k&&!n[k]){let t=String(e.was).trim().replace(/\s+vom Fass$/i,'').replace(/\s*bier$/i,'');n[k]=t?t.charAt(0).toUpperCase()+t.slice(1):e.was}}return n}
+const sorteKey=w=>{let x=normT(w).trim().replace(/\s+/g,' ');x=x.replace(/\bvom fass\b/,'').replace(/\s*bier$/,'').replace(/^bier\s*/,'').trim();return x};
+// Katalog-Namen pro Kategorie (für einheitliche Schreibweise: «Zywiec» → «Żywiec», «Guiness» → «Guinness»)
+let _kn=null;
+function katalogNamen(kat){const K=window.KATALOG;if(!K)return[];
+  if(!_kn){const L=Object.values(K.laender);_kn={bier:[...K.klassiker.bier,...K.klassiker.sorten,...L.flatMap(l=>l.bier)],anders:[...K.klassiker.drinks,...L.flatMap(l=>l.drinks)]};for(const g in K.varianten)_kn[g]=K.varianten[g]}
+  return _kn[kat]||[]}
+function lev1(a,b){if(a===b)return true;if(Math.abs(a.length-b.length)>1)return false;let i=0,j=0,d=0;
+  while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue}if(++d>1)return false;if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++}}
+  return d+(a.length-i)+(b.length-j)<=1}
+const _kanon=new Map();
+function kanon(kat,was){
+  const t=String(was||'').trim();if(!t||!(GROSS.includes(kat)||kat==='anders'))return t;
+  const ck=kat+'|'+t;if(_kanon.has(ck))return _kanon.get(ck);
+  const l=katalogNamen(kat),k=sorteKey(t);let f=k?l.find(n=>sorteKey(n)===k):null;
+  if(!f&&k.length>=5)f=l.find(n=>{const m=sorteKey(n);return m.length>=5&&lev1(m,k)});
+  const r=f||t;if(window.KATALOG)_kanon.set(ck,r);return r;
+}
+const sorteVon=e=>GROSS.includes(e.kat)&&sorteKey(e.was)?sorteKey(kanon(e.kat,e.was)):null;
+function sortenNamen(kat='bier'){const n={};for(const e of [...S.ein].sort((a,b)=>a.zeit-b.zeit)){if(e.kat!==kat)continue;const k=sorteVon(e);if(k&&!n[k]){let t=kanon(e.kat,e.was).replace(/\s+vom Fass$/i,'').replace(/\s*bier$/i,'');n[k]=t?t.charAt(0).toUpperCase()+t.slice(1):e.was}}return n}
 function sortenText(m,total,kat='bier'){const nm=sortenNamen(kat),e=Object.entries(m||{}).filter(([k])=>k).sort((a,b)=>b[1]-a[1]);if(!e.length)return '';
   const ohne=total-e.reduce((a,[,v])=>a+v,0);return e.map(([k,v])=>`${anz(v)} ${nm[k]||k}`).concat(ohne>0.004?[`${anz(ohne)} ohne Sorte`]:[]).join(', ')}
 function statistik(){
   const p={},k={},sorten={},leer=()=>({drinks:0,usgae:0,liter:0,proKat:{},sorten:{}});personen().forEach(x=>p[x.id]=leer());
   for(const e of S.ein){
     if(!e.fuer?.length)continue;
-    const key=e.kat==='anders'?(e.was||'Anderes'):KAT[e.kat]?.n||e.kat;
+    const key=e.kat==='anders'?(kanon('anders',e.was)||'Anderes'):KAT[e.kat]?.n||e.kat;
     for(const f of e.fuer){const a=anteilVon(e,f);p[f]=p[f]||leer();p[f].usgae+=e.betrag*a;p[f].liter+=(e.liter||0)*a;if(istGetraenk(e)){p[f].drinks+=e.anzahl*a;p[f].proKat[key]=(p[f].proKat[key]||0)+e.anzahl*a;const so=sorteVon(e);if(so){const m=p[f].sorten[e.kat]=p[f].sorten[e.kat]||{};m[so]=(m[so]||0)+e.anzahl*a}}}
     const so=sorteVon(e);if(so){const m=sorten[e.kat]=sorten[e.kat]||{};m[so]=(m[so]||0)+(e.anzahl||0)}
     if(istGetraenk(e))k[e.kat==='anders'?'a:'+key:e.kat]=(k[e.kat==='anders'?'a:'+key:e.kat]||0)+e.anzahl;
@@ -426,7 +450,16 @@ function navHtml(){
   const b=[['bar','Bar'],['verlauf','Verlauf'],['abr','Abrechnung'],['rang','Rangliste']];
   return `<nav class="nav"><div>${b.map(([k,t])=>`<button data-a="ansicht" data-v="${k}" class="${S.ansicht===k?'an':''}">${t}</button>`).join('')}</div></nav>`;
 }
+// Die drei Kacheln rechts vom Bier: pro Trip wählbar (Standard Gin/Espresso/Aperol, sonst «a:Wodka» aus dem Katalog)
+const STD_RECHTS=['gin','espresso','aperol'];
+const rechtsKacheln=()=>{const k=S.info?.kacheln;return Array.isArray(k)&&k.length===3?k:STD_RECHTS};
+function eigeneKachel(t){
+  const name=t.slice(2),key=sorteKey(name);let a=0;
+  for(const e of S.ein)if(e.kat==='anders'&&sorteKey(kanon('anders',e.was))===key)a+=e.anzahl||0;
+  return `<button class="kachel eigen" data-a="erfasse" data-k="anders" data-was="${esc(name)}"><span class="kn">${esc(name)}</span>${a?`<span class="kz">${anz(a)}×</span>`:''}</button>`;
+}
 function kachel(k){
+  if(String(k).startsWith('a:'))return eigeneKachel(k);
   const K=KAT[k],z=katZahl(k),klein=KLEIN.includes(k);
   const info=K.g?(z.a?`${anz(z.a)}×`:''):(z.b?`${geld(z.b)}`:'');
   const fehlt=FEHLT.has(k);
@@ -446,7 +479,7 @@ const FOTO_SYM='<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3
 const zelle=k=>`<button class="zelle" data-a="erfasse" data-k="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${KOST_SYM[k]}</svg>${esc(KAT[k].n)}</button>`;
 // Startseite: vier Getränke gross, darunter eine Symbolzeile für Kosten, Anderes und Rechnung
 function barHtml(){
-  return `${saldoHtml()}<div class="felder">${GROSS.map(kachel).join('')}</div>
+  return `${saldoHtml()}<div class="felder">${['bier',...rechtsKacheln()].map(kachel).join('')}</div>
   <div class="zellen${rechnungAn()?'':' vier'}">${KLEIN.map(zelle).join('')}<button class="zelle" data-a="erfasse" data-k="anders"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Anderes</button>${rechnungAn()?`<button class="zelle gelb" data-a="rechnung" aria-label="Rechnung fotografieren"><svg viewBox="0 0 24 24" aria-hidden="true">${FOTO_SYM}</svg>Rechnung</button>`:''}</div>`;
 }
 function fuerText(e){
@@ -554,7 +587,12 @@ function rangHtml(){
   const kap=personen().map(x=>({...x,l:p[x.id]?.liter||0})).filter(x=>x.l>0).sort((a,b)=>b.l-a.l);
   const kapHtml=kap.length?klapp('kapitaen','Bierkapitän',`${kap[0].name} · ${liter(kap[0].l)}`,kap.map((x,i)=>`<div class="rang"><span class="rn">${i+1}</span><span class="rname">${esc(x.name)}</span><span class="rwert">${liter(x.l)}</span></div>`).join('')):'';
   const erster=rang[0];
-  return `<div style="height:8px"></div>${sieger}${klapp('rang','Rangliste Getränke',erster?`${erster.name} · ${anz(erster.drinks||0)}`:'',zeilen)}${kapHtml}${alle?klapp('alle','Alle Getränke',`${Object.keys(k).length} verschiedene`,`<div class="getraenke">${alle}</div>`):''}${(()=>{const a=ausgaben(),tot=a.reduce((x,y)=>x+y.b,0);if(!a.length)return'';
+  const bingo=(()=>{const land=landVon(),L=land&&window.KATALOG?.laender[land];if(!L)return '';
+    const hat=new Set();for(const e of S.ein)if(e.was){const k=sorteKey(kanon(e.kat,e.was));hat.add(e.kat+'|'+k);if(e.kat!=='bier')hat.add('*|'+k);else hat.add('bier|'+k)}
+    const zeile=(kat,n)=>{const ok=hat.has(kat+'|'+sorteKey(n));return `<span class="${ok?'b-ja':'b-nein'}">${ok?'✓':'○'} ${esc(n)}</span>`};
+    const bi=L.bier.slice(0,8),dr=L.drinks.slice(0,6),zahl=bi.filter(n=>hat.has('bier|'+sorteKey(n))).length+dr.filter(n=>hat.has('*|'+sorteKey(n))).length;
+    return klapp('bingo',`${L.n}-Bingo`,`${zahl} von ${bi.length+dr.length}`,`<div class="bingo"><div class="b-tit">Biere</div>${bi.map(n=>zeile('bier',n)).join('')}<div class="b-tit">Drinks</div>${dr.map(n=>zeile('*',n)).join('')}</div>`)})();
+  return `<div style="height:8px"></div>${sieger}${klapp('rang','Rangliste Getränke',erster?`${erster.name} · ${anz(erster.drinks||0)}`:'',zeilen)}${kapHtml}${bingo}${alle?klapp('alle','Alle Getränke',`${Object.keys(k).length} verschiedene`,`<div class="getraenke">${alle}</div>`):''}${(()=>{const a=ausgaben(),tot=a.reduce((x,y)=>x+y.b,0);if(!a.length)return'';
     return klapp('ausgaben','Ausgaben',`${wg()} ${geld(tot)}`,a.map(x=>`<div class="ausg"><div class="ausg-k"><span>${esc(x.name)}</span><b>${esc(wg())} ${geld(x.b)} · ${Math.round(x.b/tot*100)}%</b></div>${x.kat==='anders'?`<div class="ausg-d">${Object.entries(x.det).sort((p,q)=>q[1]-p[1]).map(([n,v])=>`${esc(n)} ${geld(v)}`).join(' · ')}</div>`:''}<div class="balken"><i style="width:${(x.b/a[0].b*100).toFixed(1)}%"></i></div></div>`).join('')+`<div class="ausg"><div class="ausg-k"><span>Ø pro Person</span><b>${esc(wg())} ${geld(personen().length?tot/personen().length:0)}</b></div></div>`)})()}
   <button class="btn" data-a="rueckblick" style="margin-top:24px">Trip-Rückblick als Bild</button>`;
 }
@@ -680,9 +718,24 @@ document.addEventListener('change',e=>{
   if(e.target.id==='mland'){const v=e.target.value;infoRef().update({land:v||null}).then(()=>toast(v?'Land: '+KAT_L()[v].n:'Kein Land')).catch(fehler)}
 });
 
+function kachelSelect(i,akt){
+  const K=window.KATALOG,land=landVon(),L=land&&K?.laender[land];
+  const opt=(v,n)=>`<option value="${esc(v)}"${v===akt?' selected':''}>${esc(n)}</option>`;
+  const gesehen=new Set(STD_RECHTS.map(k=>sorteKey(KAT[k].n)));
+  const frei=l=>l.filter(n=>{const k=sorteKey(n);if(gesehen.has(k))return false;gesehen.add(k);return true});
+  const eigen=String(akt).startsWith('a:')?akt.slice(2):'';
+  const typ=L?frei(L.drinks):[],kl=frei(K?.klassiker.drinks||[]);
+  const extra=eigen&&!typ.concat(kl).some(n=>n===eigen)?opt(akt,eigen):'';
+  return `<select class="feld" data-kachel="${i}">${STD_RECHTS.map(k=>opt(k,KAT[k].n)).join('')}${extra}${typ.length?`<optgroup label="Typisch ${esc(L.n)}">${typ.map(n=>opt('a:'+n,n)).join('')}</optgroup>`:''}<optgroup label="Klassiker">${kl.map(n=>opt('a:'+n,n)).join('')}</optgroup></select>`;
+}
+document.addEventListener('change',e=>{const el=e.target;if(!el.matches?.('[data-kachel]'))return;
+  const k=[...rechtsKacheln()];k[+el.dataset.kachel]=el.value;
+  if(new Set(k).size<3){toast('Diese Kachel gibt es schon');el.value=rechtsKacheln()[+el.dataset.kachel];return}
+  infoRef().update({kacheln:k}).then(()=>toast('Kacheln gespeichert')).catch(fehler)});
+
 /* ---------- Gedrückt halten auf einer Getränke-Kachel: Sorten/Varianten ---------- */
 let kHT=null,kHXY=null,kSchluck=false;
-document.addEventListener('pointerdown',e=>{const k=e.target.closest('.kachel[data-k]');if(!k||istZu())return;clearTimeout(kHT);kHXY=[e.clientX,e.clientY];
+document.addEventListener('pointerdown',e=>{const k=e.target.closest('.kachel[data-k]');if(!k||k.dataset.was||istZu())return;clearTimeout(kHT);kHXY=[e.clientX,e.clientY];
   kHT=setTimeout(()=>{kHT=null;kSchluck=true;setTimeout(()=>kSchluck=false,900);navigator.vibrate?.(15);variantenListe(k.dataset.k)},480)});
 document.addEventListener('pointermove',e=>{if(kHT&&Math.hypot(e.clientX-kHXY[0],e.clientY-kHXY[1])>10){clearTimeout(kHT);kHT=null}});
 ['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,()=>{clearTimeout(kHT);kHT=null},true));
@@ -782,6 +835,7 @@ function menu(){
     <div class="reihe" style="margin-top:10px"><input class="feld" id="personneu" placeholder="Wer ist noch dabei?" autocomplete="off"><button class="rand-knopf" data-a="persondezue">Hinzufügen</button></div>
     <span class="lab">Währung des Trips</span>${wgPicker('trip',wg())}
     <span class="lab">Land (für Bier- und Drink-Vorschläge)</span>${landSelect('mland',t.land||landRaten(t.name,wg()))}
+    <span class="lab">Kacheln rechts vom Bier</span><div class="kachel-wahl">${rechtsKacheln().map((v,i)=>kachelSelect(i,v)).join('')}</div>
     ${ichId()?`<button class="btn leise" data-a="nichtich">Ich bin nicht ${esc(pname(ichId()))}</button>`:''}
     <button class="btn leise" data-a="vergiss">Trip von diesem Handy entfernen</button>`:''}`);
 }
@@ -854,7 +908,7 @@ function erfasse(kat,e,vor){
   const K=KAT[kat],alle=personen().map(p=>p.id);
   F=e?{id:e.id,kat,was:e.was||'',anzahl:e.anzahl||1,manuell:true,modus:'tot',preis:String(e.betrag),zahler:e.zahler,fuer:[...e.fuer],getraenk:istGetraenk(e),zeit:e.zeit,ungleich:!!e.anteile,teil:e.teilung==='betrag'?'fix':'ant',anteile:e.teilung==='betrag'?{}:{...(e.anteile||{})},fix:e.teilung==='betrag'?Object.fromEntries((e.fix||[]).filter(id=>e.anteile?.[id]!=null).map(id=>[id,e.anteile[id]])):{},groesse:e.groesse||null}
      :{kat,was:'',anzahl:alle.length,manuell:false,modus:'stk',preis:'',zahler:ich,fuer:alle,getraenk:true,ungleich:false,teil:'ant',anteile:{},fix:{},groesse:kat==='bier'?ls.get('pf_biergr',0.5):null};
-  if(!e&&vor)F.was=vor;
+  if(!e&&vor){F.was=vor;if(kat==='anders'){const pr=S.info.preise?.['a:'+vor.trim().toLowerCase()];if(pr)F.preis=String(pr)}}
   if(!e){const p=preisVorschlag(kat);if(K.g&&p)F.preis=String(p)}
   const seen=new Set();F.schnell=kat==='anders'?S.ein.filter(x=>x.kat==='anders'&&x.was&&!seen.has(x.was.toLowerCase())&&seen.add(x.was.toLowerCase())).slice(0,8):[];
   if(!K.g&&kat!=='anders')F.modus='tot';
@@ -1018,7 +1072,7 @@ function speichere(){
   if(!(betrag>0))return toast('Bitte einen Preis eingeben');
   if(!F.zahler)return toast('Wer hat bezahlt?');
   if(!F.fuer.length)return toast('Für wen ist es?');
-  const doc={kat:F.kat,was:F.was.trim(),anzahl:g?F.anzahl:1,betrag,zahler:F.zahler,fuer:F.fuer,getraenk:g,zeit:F.zeit||Date.now(),von:ichId(),geaendert:Date.now()};
+  const doc={kat:F.kat,was:kanon(F.kat,F.was),anzahl:g?F.anzahl:1,betrag,zahler:F.zahler,fuer:F.fuer,getraenk:g,zeit:F.zeit||Date.now(),von:ichId(),geaendert:Date.now()};
   if(F.ungleich&&F.teil==='fix'&&F.fuer.some(id=>F.fix[id]!=null)){
     const h=fixHinweis(betrag);if(h.warn)return toast(h.txt);
     const v=fixVerteilung(betrag),zu=F.fuer.filter(id=>F.fix[id]!=null);
@@ -1165,7 +1219,7 @@ function rSpeichere(){
   const neu=doc=>{const ref=col.doc();batch.set(ref,doc);refs.push(ref)};
   ps.forEach((p,i)=>{
     const g=p.kat==='anders'?!!p.getraenk:!!KAT[p.kat].g,was=p.was.trim();
-    const doc={kat:p.kat,was:was===KAT[p.kat].n?'':was,anzahl:g?p.anzahl:1,betrag:umr(p.betrag),...fxF(p.betrag),zahler:R.zahler,fuer:p.fuer,getraenk:g,zeit:jetzt+i,von,geaendert:jetzt,rechnung:rech,rechnungName:rname};
+    const doc={kat:p.kat,was:was===KAT[p.kat].n?'':kanon(p.kat,was),anzahl:g?p.anzahl:1,betrag:umr(p.betrag),...fxF(p.betrag),zahler:R.zahler,fuer:p.fuer,getraenk:g,zeit:jetzt+i,von,geaendert:jetzt,rechnung:rech,rechnungName:rname};
     if(p.kat==='bier'&&p.liter>0){doc.groesse=p.liter;doc.liter=Math.round(p.liter*doc.anzahl*1000)/1000}
     neu(doc);
   });
@@ -1221,7 +1275,7 @@ document.addEventListener('click',e=>{
   switch(a){
     case 'zu':schliesse();break;
     case 'ansicht':S.ansicht=el.dataset.v;render();scrollTo(0,0);break;
-    case 'erfasse':erfasse(el.dataset.k);break;
+    case 'erfasse':erfasse(el.dataset.k,null,el.dataset.was||'');break;
     case 'rechnung':rechnungStart();break;
     case 'bearbeite':{const x=S.ein.find(y=>y.id===el.dataset.id);if(x){if(istZu())return toast('Der Trip ist abgeschlossen');erfasse(x.kat,x)}break}
     case 'teile':teilen();break;
