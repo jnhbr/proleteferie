@@ -36,7 +36,7 @@ const AUFTRAG = `Du liest ein Foto einer Restaurant- oder Bar-Rechnung, in irgen
 Gib jede bestellte Zeile als Posten zurück, übersetzt auf Deutsch (Schweizer Rechtschreibung: Umlaute ä/ö/ü normal schreiben, nur ß durch ss ersetzen).
 Mengen wie 0,4 l, 1 l, 33 cl gehören nicht in was; beim Bier stehen sie in liter.
 ort ist der Name des Lokals (meist ganz oben, oft in Grossbuchstaben): normal schreiben, z. B. «TRATTORIA DA GINO» → «Trattoria da Gino».
-Kategorien: bier = jedes Bier; gin = Gin Tonic; espresso = Espresso Martini; aperol = Aperol Spritz;
+Kategorien: bier = jedes Bier; gin = Gin Tonic und Gin-Drinks (Gin Basil Smash, Negroni, Gin Fizz, Tom Collins, Gin Sour); espresso = Espresso Martini und ähnliche Martinis (Pornstar Martini, French Martini, Cosmopolitan, White Russian); aperol = Aperol Spritz und andere Spritz (Hugo, Sarti Spritz, Campari Spritz, Limoncello Spritz, Lillet Wild Berry). Bei gin/espresso/aperol steht in was der genaue Drink.
 essen = alle Speisen (auch Dessert, Pommes, Snacks); anders = alles andere (Wein, Softdrinks, Kaffee, Wasser, Shots, Cocktails …).
 getraenk = true für jedes Getränk, auch in der Kategorie anders.
 Trinkgeld, Service, Coperto, Gedeck, Brot-Pauschale NICHT als Posten, sondern zusammen in trinkgeld.

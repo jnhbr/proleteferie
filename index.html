@@ -15,6 +15,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600&family=Big+Shoulders+Display:wght@700;800&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
 <script src="config.js"></script>
+<script src="katalog.js"></script>
 <style>
 :root{--grund:#0a0a09;--flaeche:#131311;--linie:#2a2925;--text:#f2efe6;--grau:#8c887c;--gelb:#fff139;--papier:#f1ede1;--tinte:#1c1b18;--tinte2:#6b665a;--rot:#c9442f;
 --kopf:'Big Shoulders Display',Impact,sans-serif;--fliess:Archivo,system-ui,sans-serif;--mono:'IBM Plex Mono',ui-monospace,monospace}
@@ -58,6 +59,19 @@ html.fest body{position:fixed;inset:0;width:100%}
 .felder .kachel:not(:first-child) .kn{font-size:20px;left:10px;bottom:8px}
 .felder .kachel:not(:first-child) .kz{top:8px;right:9px;font-size:12px}
 .felder .kachel:first-child .kn{font-size:34px}
+/* Kein Bild-Popup beim Gedrückthalten der Kacheln */
+.kachel{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.kachel img{-webkit-touch-callout:none;pointer-events:none;-webkit-user-drag:none}
+.vs-t{display:block;width:100%;font:600 11px/1 var(--fliess);letter-spacing:.14em;text-transform:uppercase;color:var(--grau);margin:4px 0 2px}
+/* Kleine iPhones (SE): Schrift kleiner */
+@media (max-height:700px),(max-width:360px){
+  .kopf{padding:10px 0 10px}.tname{font-size:28px}.ueber{margin-bottom:4px}
+  .saldo{padding:8px 0 10px;font-size:14px}.saldo b{font-size:36px}
+  .felder .kachel:first-child .kn{font-size:28px}
+  .felder .kachel:not(:first-child) .kn{font-size:16px;left:8px;bottom:7px}
+  .kachel .kz{font-size:11px}
+  .zelle{height:56px;gap:5px;font-size:12px}.zelle svg{width:19px;height:19px}
+}
 /* Symbolzeile unter den Getränken */
 .zellen{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;margin-top:2px}
 .zelle{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;height:66px;background:#141412;border:1px solid var(--linie);color:var(--text);font:800 14px/1 var(--kopf);text-transform:uppercase;letter-spacing:.02em}
@@ -269,9 +283,9 @@ a.btn{color:var(--text);text-decoration:none}
 <script>
 const KAT={
   bier:{n:'Bier',g:1,img:'img/bier.jpg',bsp:'z. B. Guinness, Weizen, Hell'},
-  gin:{n:'Gin Tonic',g:1,img:'img/gin.jpg',bsp:'z. B. Hendrick’s'},
-  espresso:{n:'Espresso Martini',g:1,img:'img/espresso.jpg',bsp:'freiwillig'},
-  aperol:{n:'Aperol Spritz',g:1,img:'img/aperol.jpg',bsp:'freiwillig'},
+  gin:{n:'Gin Tonic',g:1,img:'img/gin.jpg',bsp:'z. B. Gin Basil Smash'},
+  espresso:{n:'Espresso Martini',g:1,img:'img/espresso.jpg',bsp:'z. B. Pornstar Martini'},
+  aperol:{n:'Aperol Spritz',g:1,img:'img/aperol.jpg',bsp:'z. B. Hugo, Sarti Spritz'},
   uber:{n:'Uber',g:0,img:'img/uber.jpg',bsp:'z. B. Flughafen → Hotel'},
   essen:{n:'Essen',g:0,img:'img/essen.jpg',bsp:'z. B. Pizza am Hafen'},
   unterkunft:{n:'Unterkunft',g:0,img:'img/unterkunft.jpg',bsp:'z. B. Airbnb, 3 Nächte'},
@@ -359,17 +373,17 @@ function ausgleich(s){
 const istGetraenk=e=>e.getraenk??!!KAT[e.kat]?.g;
 // Biersorte aus «was»: «Weizenbier», «Weizen», «weizen » → ein Schlüssel; leer/«Bier» = keine Angabe
 const sorteKey=w=>{let x=String(w||'').trim().toLowerCase().replace(/\s+/g,' ');x=x.replace(/\bvom fass\b/,'').replace(/\s*bier$/,'').replace(/^bier\s*/,'').trim();return x};
-const sorteVon=e=>e.kat==='bier'&&sorteKey(e.was)?sorteKey(e.was):null;
-function sortenNamen(){const n={};for(const e of [...S.ein].sort((a,b)=>a.zeit-b.zeit)){const k=sorteVon(e);if(k&&!n[k]){let t=String(e.was).trim().replace(/\s+vom Fass$/i,'').replace(/\s*bier$/i,'');n[k]=t?t.charAt(0).toUpperCase()+t.slice(1):e.was}}return n}
-function sortenText(m,total){const nm=sortenNamen(),e=Object.entries(m||{}).filter(([k])=>k).sort((a,b)=>b[1]-a[1]);if(!e.length)return '';
+const sorteVon=e=>GROSS.includes(e.kat)&&sorteKey(e.was)?sorteKey(e.was):null;
+function sortenNamen(kat='bier'){const n={};for(const e of [...S.ein].sort((a,b)=>a.zeit-b.zeit)){if(e.kat!==kat)continue;const k=sorteVon(e);if(k&&!n[k]){let t=String(e.was).trim().replace(/\s+vom Fass$/i,'').replace(/\s*bier$/i,'');n[k]=t?t.charAt(0).toUpperCase()+t.slice(1):e.was}}return n}
+function sortenText(m,total,kat='bier'){const nm=sortenNamen(kat),e=Object.entries(m||{}).filter(([k])=>k).sort((a,b)=>b[1]-a[1]);if(!e.length)return '';
   const ohne=total-e.reduce((a,[,v])=>a+v,0);return e.map(([k,v])=>`${anz(v)} ${nm[k]||k}`).concat(ohne>0.004?[`${anz(ohne)} ohne Sorte`]:[]).join(', ')}
 function statistik(){
   const p={},k={},sorten={},leer=()=>({drinks:0,usgae:0,liter:0,proKat:{},sorten:{}});personen().forEach(x=>p[x.id]=leer());
   for(const e of S.ein){
     if(!e.fuer?.length)continue;
     const key=e.kat==='anders'?(e.was||'Anderes'):KAT[e.kat]?.n||e.kat;
-    for(const f of e.fuer){const a=anteilVon(e,f);p[f]=p[f]||leer();p[f].usgae+=e.betrag*a;p[f].liter+=(e.liter||0)*a;if(istGetraenk(e)){p[f].drinks+=e.anzahl*a;p[f].proKat[key]=(p[f].proKat[key]||0)+e.anzahl*a;const so=sorteVon(e);if(so)p[f].sorten[so]=(p[f].sorten[so]||0)+e.anzahl*a}}
-    const so=sorteVon(e);if(so)sorten[so]=(sorten[so]||0)+(e.anzahl||0);
+    for(const f of e.fuer){const a=anteilVon(e,f);p[f]=p[f]||leer();p[f].usgae+=e.betrag*a;p[f].liter+=(e.liter||0)*a;if(istGetraenk(e)){p[f].drinks+=e.anzahl*a;p[f].proKat[key]=(p[f].proKat[key]||0)+e.anzahl*a;const so=sorteVon(e);if(so){const m=p[f].sorten[e.kat]=p[f].sorten[e.kat]||{};m[so]=(m[so]||0)+e.anzahl*a}}}
+    const so=sorteVon(e);if(so){const m=sorten[e.kat]=sorten[e.kat]||{};m[so]=(m[so]||0)+(e.anzahl||0)}
     if(istGetraenk(e))k[e.kat==='anders'?'a:'+key:e.kat]=(k[e.kat==='anders'?'a:'+key:e.kat]||0)+e.anzahl;
   }
   return{p,k,sorten};
@@ -444,14 +458,14 @@ function fuerText(e){
   return ids.map(pname).join(', ');
 }
 function zeilenTitel(e){
-  const n=e.kat==='anders'?(e.was||'Anderes'):KAT[e.kat]?.n||e.kat;
+  const n=e.kat==='anders'?(e.was||'Anderes'):GROSS.includes(e.kat)&&e.was?e.was:KAT[e.kat]?.n||e.kat;
   return `${istGetraenk(e)?anz(e.anzahl)+'× ':''}${esc(n)}${e.groesse?' '+String(e.groesse).replace('.',',')+' l':''}`;
 }
 function quittungKopf(titel){
   return `<div class="q-kopf"><b>Proleteferie</b><br>${titel}<br>Trip ${esc(S.info.name)} · ${esc(wg())}<br>${personen().length} Personen · Code ${zeigCode(S.code)}</div><div class="q-strich"></div>`;
 }
 function verlaufZeile(e){
-  const was=e.kat!=='anders'&&e.was?esc(e.was)+' · ':'';
+  const was=e.kat!=='anders'&&!GROSS.includes(e.kat)&&e.was?esc(e.was)+' · ':'';
   const fx=e.orig?` · ${esc(e.orig.wg)} ${geld(e.orig.betrag)}${e.kurs?.prov?' (prov.)':''}`:'';
   return `<button class="q-zeile" data-a="bearbeite" data-id="${e.id}"><span>${zeilenTitel(e)}</span><span>${geld(e.betrag)}</span><span class="q-sub">${was}${esc(pname(e.zahler))} für ${esc(fuerText(e))}${fx}</span></button>`;
 }
@@ -524,18 +538,17 @@ const OFFEN=new Set();
 const klapp=(id,titel,vorschau,inhalt)=>`<details class="klapp" data-sek="${id}" ${OFFEN.has(id)?'open':''}><summary><span class="k-titel">${esc(titel)}</span><span class="k-vorschau">${esc(vorschau)}</span><span class="k-pfeil"></span></summary><div class="k-inhalt">${inhalt}</div></details>`;
 document.addEventListener('toggle',e=>{const d=e.target;if(d.matches?.('details[data-sek]')){d.open?OFFEN.add(d.dataset.sek):OFFEN.delete(d.dataset.sek)}},true);
 function rangHtml(){
-  const {p,k,sorten}=statistik(),bierN=KAT.bier.n;
+  const {p,k,sorten}=statistik(),katVonN=n=>GROSS.find(g=>KAT[g].n===n);
   const top=Object.entries(k).sort((a,b)=>b[1]-a[1])[0];
   let sieger='';
   if(top){const kat=top[0],K=KAT[kat];const name=kat.startsWith('a:')?kat.slice(2):K.n;const img=K?.img&&KAT[kat].g?`<img src="${K.img}" alt="">`:'<span></span>';
     sieger=klapp('getraenk','Trip-Getränk',`${name} · ${anz(top[1])}×`,`<div class="sieger">${img}<div><div class="sn">${esc(name)}</div><div class="sz">${anz(top[1])}× bestellt</div></div></div>`)}
   const rang=personen().map(x=>({...x,...p[x.id]})).sort((a,b)=>b.drinks-a.drinks||b.usgae-a.usgae);
-  const zeilen=rang.map((x,i)=>{const det=Object.entries(x.proKat||{}).sort((a,b)=>b[1]-a[1]).map(([n,v])=>{const st=n===bierN?sortenText(x.sorten,v):'';return `${anz(v)} ${esc(n)}${st?` (${esc(st)})`:''}`}).join(' · ');
+  const zeilen=rang.map((x,i)=>{const det=Object.entries(x.proKat||{}).sort((a,b)=>b[1]-a[1]).map(([n,v])=>{const kk=katVonN(n),st=kk?sortenText(x.sorten?.[kk],v,kk):'';return `${anz(v)} ${esc(n)}${st?` (${esc(st)})`:''}`}).join(' · ');
     return `<div class="rang"><span class="rn">${i+1}</span><span class="rname">${esc(x.name)}</span><span class="rwert">${anz(x.drinks||0)}</span><span class="rdetail">${det||'noch nichts getrunken'} · ausgegeben ${esc(wg())} ${geld(x.usgae||0)}</span></div>`}).join('');
-  const nm=sortenNamen();
   const alle=Object.entries(k).sort((a,b)=>b[1]-a[1]).map(([kat,v])=>{let z=`<span>${esc(kat.startsWith('a:')?kat.slice(2):KAT[kat].n)}</span><span>${anz(v)}×</span>`;
-    if(kat==='bier'){const so=Object.entries(sorten).sort((a,b)=>b[1]-a[1]),ohne=v-so.reduce((a,[,n])=>a+n,0);
-      if(so.length)z+=so.map(([s2,n])=>`<span class="sorte">${esc(nm[s2]||s2)}</span><span class="sorte">${anz(n)}×</span>`).join('')+(ohne>0.004?`<span class="sorte">ohne Sorte</span><span class="sorte">${anz(ohne)}×</span>`:'')}
+    const so=Object.entries(sorten[kat]||{}).sort((a,b)=>b[1]-a[1]),nm=sortenNamen(kat),ohne=v-so.reduce((a,[,n])=>a+n,0);
+    if(so.length)z+=so.map(([s2,n])=>`<span class="sorte">${esc(nm[s2]||s2)}</span><span class="sorte">${anz(n)}×</span>`).join('')+(ohne>0.004?`<span class="sorte">${kat==='bier'?'ohne Sorte':'klassisch'}</span><span class="sorte">${anz(ohne)}×</span>`:'');
     return z}).join('');
   if(!S.ein.length)return `<div class="abschnitt">Rangliste</div><p class="text">Sobald etwas eingetragen ist, erscheint hier die Rangliste.</p>`;
   const kap=personen().map(x=>({...x,l:p[x.id]?.liter||0})).filter(x=>x.l>0).sort((a,b)=>b.l-a.l);
@@ -649,6 +662,47 @@ async function rbTeilen(){
   else toast('Teilen geht hier nicht, bitte «Bild speichern»');
 }
 
+/* ---------- Land (für Getränke-Vorschläge) ---------- */
+const KAT_L=()=>window.KATALOG?.laender||{};
+const landVon=()=>{const l=S.info?.land;if(l&&KAT_L()[l])return l;return S.info?landRaten(S.info.name,wg())||null:null};
+const normT=t=>String(t||'').toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[’']/g,'');
+function landRaten(name,w){
+  const n=' '+normT(name).replace(/[^a-z0-9]+/g,' ')+' ';
+  for(const [c,l] of Object.entries(KAT_L())){for(const o of [l.n,...l.orte]){const k=normT(o).replace(/[^a-z0-9]+/g,' ').trim();if(k&&n.includes(' '+k+' '))return c}}
+  const ws=Object.entries(KAT_L()).filter(([,l])=>l.wg===w&&w!=='EUR');return ws.length===1?ws[0][0]:'';
+}
+function landSelect(id,akt){
+  return `<select class="feld" id="${id}"><option value="">Kein Land gewählt</option>${Object.entries(KAT_L()).sort((a,b)=>a[1].n.localeCompare(b[1].n,'de')).map(([c,l])=>`<option value="${c}"${c===akt?' selected':''}>${esc(l.n)}</option>`).join('')}</select>`;
+}
+document.addEventListener('input',e=>{if(e.target.id==='tname'&&F&&!F.landManuell){const c=landRaten(e.target.value,F.waehrung),sel=$('#tland');if(sel&&c)sel.value=c}});
+document.addEventListener('change',e=>{
+  if(e.target.id==='tland'&&F)F.landManuell=true;
+  if(e.target.id==='mland'){const v=e.target.value;infoRef().update({land:v||null}).then(()=>toast(v?'Land: '+KAT_L()[v].n:'Kein Land')).catch(fehler)}
+});
+
+/* ---------- Gedrückt halten auf einer Getränke-Kachel: Sorten/Varianten ---------- */
+let kHT=null,kHXY=null,kSchluck=false;
+document.addEventListener('pointerdown',e=>{const k=e.target.closest('.kachel[data-k]');if(!k||istZu())return;clearTimeout(kHT);kHXY=[e.clientX,e.clientY];
+  kHT=setTimeout(()=>{kHT=null;kSchluck=true;setTimeout(()=>kSchluck=false,900);navigator.vibrate?.(15);variantenListe(k.dataset.k)},480)});
+document.addEventListener('pointermove',e=>{if(kHT&&Math.hypot(e.clientX-kHXY[0],e.clientY-kHXY[1])>10){clearTimeout(kHT);kHT=null}});
+['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,()=>{clearTimeout(kHT);kHT=null},true));
+document.addEventListener('contextmenu',e=>{if(e.target.closest('.kachel'))e.preventDefault()});
+document.addEventListener('click',e=>{if(kSchluck&&e.target.closest('.kachel')){e.preventDefault();e.stopImmediatePropagation();kSchluck=false}},true);
+function variantenListe(kat){
+  const K=window.KATALOG;if(!K||!KAT[kat])return erfasse(kat);
+  if(!ichId())return werBischDu();
+  const gesehen=new Set(),u=l=>l.filter(n=>{const k=sorteKey(n);if(!k||gesehen.has(k))return false;gesehen.add(k);return true});
+  const chip=n=>`<button class="chip" data-a="variante" data-k="${kat}" data-s="${esc(n)}">${esc(n)}</button>`;
+  const teil=(t,l)=>l.length?`<span class="lab">${esc(t)}</span><div class="chips">${l.map(chip).join('')}</div>`:'';
+  const schon=u(Object.values(sortenNamen(kat)));
+  let html=teil('Schon getrunken',schon);
+  if(kat==='bier'){const land=landVon(),L=land&&K.laender[land];
+    html+=(L?teil('Aus '+(L.aus||L.n),u(L.bier).slice(0,6)):'')+teil('Klassiker',u(K.klassiker.bier).slice(0,6))
+      +(L?'':`<p class="hinweis">Wähle im Trip-Menü das Land, dann erscheinen hier die bekanntesten Biere von dort.</p><button class="btn leise" data-a="menu">Land wählen</button>`);
+  } else html+=teil('Ähnliche Drinks',u(K.varianten[kat]||[]).slice(0,6));
+  sheet(`${kopfS(esc(KAT[kat].n))}${html}<button class="btn gelb" data-a="variante" data-k="${kat}" data-s="">${esc(KAT[kat].n)} eintragen</button>`,{typ:'varianten'});
+}
+
 /* ---------- Währungen ---------- */
 const WG_HAUPT=['CHF','EUR','GBP','USD'];
 let _wgAlle=null;
@@ -727,6 +781,7 @@ function menu(){
     <div class="chips">${personen().map(p=>`<span class="chip ${p.id===ichId()?'an':''}">${esc(p.name)}</span>`).join('')}</div>
     <div class="reihe" style="margin-top:10px"><input class="feld" id="personneu" placeholder="Wer ist noch dabei?" autocomplete="off"><button class="rand-knopf" data-a="persondezue">Hinzufügen</button></div>
     <span class="lab">Währung des Trips</span>${wgPicker('trip',wg())}
+    <span class="lab">Land (für Bier- und Drink-Vorschläge)</span>${landSelect('mland',t.land||landRaten(t.name,wg()))}
     ${ichId()?`<button class="btn leise" data-a="nichtich">Ich bin nicht ${esc(pname(ichId()))}</button>`:''}
     <button class="btn leise" data-a="vergiss">Trip von diesem Handy entfernen</button>`:''}`);
 }
@@ -734,6 +789,7 @@ function neuSheet(){
   F={waehrung:'CHF'};
   sheet(`${kopfS('Neuer Trip')}
     <span class="lab">Wohin geht’s?</span><input class="feld" id="tname" placeholder="z. B. Mallorca 2027" autocomplete="off">
+    <span class="lab">Land (für Bier- und Drink-Vorschläge)</span>${landSelect('tland','')}
     <span class="lab">Währung</span>
     ${wgPicker('neu','CHF')}
     <span class="lab">Dein Name</span><input class="feld" id="tich" placeholder="z. B. Jan" autocomplete="off" value="${esc(ls.get('pf_name','')||'')}">
@@ -749,7 +805,8 @@ async function tripStarte(){
   const pers=[];for(const n of namen)if(!pers.some(p=>p.name.toLowerCase()===n.toLowerCase()))pers.push({id:rid(6),name:n});
   let code;
   try{for(let i=0;i<5;i++){code=rid(6);const d=await fb.db.doc(`${pfad(code)}/info/trip`).get();if(!d.exists)break}}catch(e){}
-  const info={name,waehrung:F.waehrung,status:'offen',erstellt:Date.now(),personen:pers,preise:{}};
+  const land=$('#tland')?.value||'';
+  const info={name,waehrung:F.waehrung,status:'offen',erstellt:Date.now(),personen:pers,preise:{},...(land?{land}:{})};
   fb.db.doc(`${pfad(code)}/info/trip`).set(info).catch(fehler);
   ls.set('pf_ich_'+code,pers[0].id);merkTrip(code,name,'offen');
   schliesse();oeffne(code);setTimeout(teilen,300);
@@ -791,21 +848,23 @@ async function linkTeile(kopiere){
 }
 
 /* ---------- Erfassen ---------- */
-function erfasse(kat,e){
+function erfasse(kat,e,vor){
   if(istZu())return toast('Der Trip ist abgeschlossen');
   const ich=ichId();if(!ich)return werBischDu();
   const K=KAT[kat],alle=personen().map(p=>p.id);
   F=e?{id:e.id,kat,was:e.was||'',anzahl:e.anzahl||1,manuell:true,modus:'tot',preis:String(e.betrag),zahler:e.zahler,fuer:[...e.fuer],getraenk:istGetraenk(e),zeit:e.zeit,ungleich:!!e.anteile,teil:e.teilung==='betrag'?'fix':'ant',anteile:e.teilung==='betrag'?{}:{...(e.anteile||{})},fix:e.teilung==='betrag'?Object.fromEntries((e.fix||[]).filter(id=>e.anteile?.[id]!=null).map(id=>[id,e.anteile[id]])):{},groesse:e.groesse||null}
      :{kat,was:'',anzahl:alle.length,manuell:false,modus:'stk',preis:'',zahler:ich,fuer:alle,getraenk:true,ungleich:false,teil:'ant',anteile:{},fix:{},groesse:kat==='bier'?ls.get('pf_biergr',0.5):null};
+  if(!e&&vor)F.was=vor;
   if(!e){const p=preisVorschlag(kat);if(K.g&&p)F.preis=String(p)}
   const seen=new Set();F.schnell=kat==='anders'?S.ein.filter(x=>x.kat==='anders'&&x.was&&!seen.has(x.was.toLowerCase())&&seen.add(x.was.toLowerCase())).slice(0,8):[];
   if(!K.g&&kat!=='anders')F.modus='tot';
   const bild=K.img&&!FEHLT.has(kat)?`<div class="s-bild"><img src="${K.img}" alt="" onerror="this.remove()"><span class="s-titel">${esc(K.n)}</span><button class="s-zu" data-a="zu" aria-label="Schliessen">×</button></div>`:kopfS(esc(K.n));
   sheet(`${bild}
     ${kat==='anders'?`<span class="lab">Was ist es?</span><input class="feld" id="f-was" placeholder="${esc(K.bsp)}" autocomplete="off" value="${esc(F.was)}">
+      <div class="chips" id="f-vorschlag" style="margin-top:8px"></div>
       ${F.schnell.length?`<div class="chips" style="margin-top:8px">${F.schnell.map((x,i)=>`<button class="chip" data-a="f-schnell" data-i="${i}">${esc(x.was)}</button>`).join('')}</div>`:''}
       <div class="chips" style="margin-top:8px"><button class="chip dunkel" data-a="f-art" data-g="1">Getränk</button><button class="chip dunkel" data-a="f-art" data-g="0">Etwas anderes</button></div>`
-     :`<span class="lab">${kat==='bier'?'Sorte (freiwillig)':'Was genau? (freiwillig)'}</span><input class="feld" id="f-was" placeholder="${esc(K.bsp)}" autocomplete="off" value="${esc(F.was)}">${kat==='bier'?(()=>{const nm=Object.values(sortenNamen());return nm.length?`<div class="chips" style="margin-top:8px">${nm.slice(0,8).map(n=>`<button class="chip" data-a="f-sorte" data-s="${esc(n)}">${esc(n)}</button>`).join('')}</div>`:''})():''}`}
+     :`<span class="lab">${kat==='bier'?'Sorte (freiwillig)':GROSS.includes(kat)?'Welcher Drink? (freiwillig)':'Was genau? (freiwillig)'}</span><input class="feld" id="f-was" placeholder="${esc(K.bsp)}" autocomplete="off" value="${esc(F.was)}">${GROSS.includes(kat)?(()=>{const nm=Object.values(sortenNamen(kat));return nm.length?`<div class="chips" style="margin-top:8px">${nm.slice(0,8).map(n=>`<button class="chip" data-a="f-sorte" data-s="${esc(n)}">${esc(n)}</button>`).join('')}</div>`:''})():''}<div class="chips" id="f-vorschlag" style="margin-top:8px"></div>`}
     <div id="f-anzblock"><span class="lab">Wie viele?</span>
       <div class="stepper"><button data-a="f-minus" aria-label="Weniger">−</button><span class="wert" id="f-anz"></span><button data-a="f-plus" aria-label="Mehr">+</button></div>
       ${kat==='bier'?`<div class="chips" style="margin-top:8px" id="f-gr">${GROESSEN.map(g=>`<button class="chip dunkel" data-a="f-gr" data-g="${g}">${String(g).replace('.',',')} l</button>`).join('')}<button class="chip dunkel" data-a="f-grandere">Andere Menge</button></div>
@@ -823,7 +882,7 @@ function erfasse(kat,e){
     <p class="hinweis" id="f-nurichtext"></p>
     <button class="btn gelb" data-a="f-speichere">${e?'Speichern':'Eintragen'}</button>
     ${e?'<button class="btn warn" data-a="f-loesche">Löschen</button>':''}`,{typ:'form'});
-  $('#f-was').addEventListener('input',ev=>{F.was=ev.target.value;document.querySelectorAll('[data-a="f-sorte"]').forEach(b=>b.classList.toggle('an',sorteKey(b.dataset.s)===sorteKey(F.was)));if(F.kat==='anders'&&!F.id){const p=S.info.preise?.['a:'+F.was.trim().toLowerCase()];if(p&&!F.preisGetippt){F.preis=String(p);$('#f-preis').value=F.preis;formSync()}}});
+  $('#f-was').addEventListener('input',ev=>{F.was=ev.target.value;fWasNach();document.querySelectorAll('[data-a="f-sorte"]').forEach(b=>b.classList.toggle('an',sorteKey(b.dataset.s)===sorteKey(F.was)));if(F.kat==='anders'&&!F.id){const p=S.info.preise?.['a:'+F.was.trim().toLowerCase()];if(p&&!F.preisGetippt){F.preis=String(p);$('#f-preis').value=F.preis;formSync()}}});
   $('#f-preis').addEventListener('input',ev=>{F.preis=ev.target.value;F.preisGetippt=true;formSync()});
   const gw=$('#f-grwert');
   if(gw){if(F.groesse&&!GROESSEN.includes(F.groesse)){F.grAndere=true;gw.value=String(F.groesse).replace('.',',')}
@@ -833,9 +892,32 @@ function erfasse(kat,e){
 }
 const fGetraenk=()=>KAT[F.kat].g||(F.kat==='anders'&&F.getraenk);
 const fTotal=()=>fGetraenk()&&F.modus==='stk'?zahl(F.preis)*F.anzahl:zahl(F.preis);
-const preisKey=(kat,was,gr)=>kat==='anders'?'a:'+String(was||'').trim().toLowerCase():kat==='bier'&&gr?'bier'+Math.round(gr*100)+'cl':kat;
-const preisVorschlag=kat=>{const pr=S.info.preise||{};return kat==='bier'?(pr['bier'+Math.round((F.groesse||0)*100)+'cl']??pr.bier):pr[kat]};
+const preisKey=(kat,was,gr)=>kat==='anders'?'a:'+String(was||'').trim().toLowerCase():kat==='bier'?(gr?'bier'+Math.round(gr*100)+'cl':kat):GROSS.includes(kat)&&sorteKey(was)?kat+':'+sorteKey(was):kat;
+const preisVorschlag=kat=>{const pr=S.info.preise||{};return kat==='bier'?(pr['bier'+Math.round((F.groesse||0)*100)+'cl']??pr.bier):GROSS.includes(kat)&&sorteKey(F?.was)?(pr[kat+':'+sorteKey(F.was)]??pr[kat]):pr[kat]};
 const fAnteil=id=>F.anteile[id]??1;
+// Nach jeder Eingabe im Feld «Was/Sorte»: Preis der Variante vorschlagen, Vorschläge nachführen
+function fWasNach(){
+  if(!F)return;
+  if(GROSS.includes(F.kat)&&F.kat!=='bier'&&!F.preisGetippt&&!F.id){const p=preisVorschlag(F.kat);if(p){F.preis=String(p);const i=$('#f-preis');if(i)i.value=F.preis;formSync()}}
+  fVorschlag();
+}
+function fVorschlag(){
+  const box=$('#f-vorschlag');if(!box||!F)return;
+  const K=window.KATALOG;if(!K){box.innerHTML='';return}
+  const land=landVon(),L=land?K.laender[land]:null,q=normT(F.was).trim();
+  const schon=new Set(Object.keys(GROSS.includes(F.kat)?sortenNamen(F.kat):{}));
+  let titel='',liste;
+  if(F.kat==='bier')liste=q?[...(L?.bier||[]),...K.klassiker.bier,...K.klassiker.sorten]:(L?.bier||K.klassiker.bier),titel=q?'':(L?'Aus '+(L.aus||L.n):'Klassiker');
+  else if(K.varianten[F.kat])liste=K.varianten[F.kat],titel=q?'':'Ähnliche Drinks';
+  else if(F.kat==='anders')liste=q?[...(L?.drinks||[]),...K.klassiker.drinks]:(L?.drinks||[]),titel=q?'':(L?'Typisch '+L.n:'');
+  else liste=[];
+  const gesehen=new Set();
+  let l=liste.filter(n=>{const k=normT(n);if(gesehen.has(k)||schon.has(sorteKey(n))||k===q)return false;gesehen.add(k);return true});
+  if(q)l=[...l.filter(n=>normT(n).startsWith(q)),...l.filter(n=>!normT(n).startsWith(q)&&normT(n).includes(q))];
+  l=l.slice(0,6);
+  box.innerHTML=l.length?`${titel?`<span class="vs-t">${esc(titel)}</span>`:''}${l.map(n=>`<button class="chip" data-a="f-vs" data-s="${esc(n)}">${esc(n)}</button>`).join('')}`:'';
+  box.style.display=l.length?'':'none';
+}
 function formSync(){
   if(!F)return;const g=fGetraenk();
   if(!g)F.modus='tot';
@@ -851,6 +933,7 @@ function formSync(){
   document.querySelectorAll('#f-fuer [data-a="f-fuer"]').forEach(b=>b.classList.toggle('an',F.fuer.includes(b.dataset.id)));
   const alle=personen().length&&F.fuer.length===personen().length,nurich=F.fuer.length===1&&F.fuer[0]===F.zahler,selbst=F.zahler===ichId();
   document.querySelector('[data-a="f-alli"]').classList.toggle('an',alle);
+  fVorschlag();
   const nb=document.querySelector('[data-a="f-nurich"]');nb.classList.toggle('an',nurich);nb.textContent=selbst||!F.zahler?'Nur für mich':`Nur für ${pname(F.zahler)}`;
   $('#f-nurichtext').textContent=nurich?`Zählt nur für die Rangliste, niemand schuldet ${selbst?'dir':pname(F.zahler)} etwas.`:'';
   const t=fTotal(),n=F.fuer.length;
@@ -916,7 +999,7 @@ function formKlick(a,el){
   else if(a==='f-dranwahl'){const nur=F.fuer.length===1&&F.fuer[0]===F.zahler;F.zahler=el.dataset.id;if(nur)F.fuer=[F.zahler]}
   else if(a==='f-ungleich'){F.ungleich=!F.ungleich}
   else if(a==='f-teil'){F.teil=el.dataset.m}
-  else if(a==='f-sorte'){F.was=F.was===el.dataset.s?'':el.dataset.s;$('#f-was').value=F.was}
+  else if(a==='f-sorte'||a==='f-vs'){const i=$('#f-was');i.value=a==='f-sorte'&&F.was===el.dataset.s?'':el.dataset.s;i.dispatchEvent(new Event('input',{bubbles:true}));return}
   else if(a==='f-schloss'){const id=el.dataset.id;if(F.fix[id]!=null)delete F.fix[id];else{const v=fixVerteilung(fTotal());F.fix[id]=r2(Math.max(0,v.b[id]))}}
   else if(a==='f-ant'){const id=el.dataset.id;F.anteile[id]=Math.max(1,fAnteil(id)+(+el.dataset.d))}
   else if(a==='f-schnell'){const x=F.schnell[+el.dataset.i];if(x){F.was=x.was;$('#f-was').value=x.was;F.getraenk=istGetraenk(x);F.preisGetippt=false;
@@ -1161,6 +1244,7 @@ document.addEventListener('click',e=>{
     case 'zahlt':fb.db.collection(`${pfad()}/zahlungen`).add({von:el.dataset.von,an:el.dataset.an,betrag:zahl(el.dataset.b),zeit:Date.now(),erfasstVon:ichId()}).catch(fehler);toast('Abgehakt');break;
     case 'zahlungweg':fb.db.doc(`${pfad()}/zahlungen/${el.dataset.id}`).delete().catch(fehler);break;
     case 'loeschja':loeschJa(el.dataset.id);break;
+    case 'variante':schliesse();erfasse(el.dataset.k,null,el.dataset.s||'');break;
     case 'nochmals':startVersuch=0;starte();break;
     case 'rechname':rechnungUmbenennen(el.dataset.rid);break;
     case 'rechweg':rechnungLoeschen(el.dataset.rid);break;
