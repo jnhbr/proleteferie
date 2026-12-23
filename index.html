@@ -453,10 +453,13 @@ function navHtml(){
 // Die drei Kacheln rechts vom Bier: pro Trip wählbar (Standard Gin/Espresso/Aperol, sonst «a:Wodka» aus dem Katalog)
 const STD_RECHTS=['gin','espresso','aperol'];
 const rechtsKacheln=()=>{const k=S.info?.kacheln;return Array.isArray(k)&&k.length===3?k:STD_RECHTS};
+// Bilder für Katalog-Drinks (img/d/<name>.jpg); fehlt eins, zeigt die Kachel nur den Namen
+const DRINK_BILD=['weisswein','rotwein','rose','prosecco','champagner','hugo','lillet'];
+const bildVon=name=>{const k=sorteKey(name).replace(/ wild berry$/,'').replace(/[^a-z0-9]+/g,'-');return DRINK_BILD.includes(k)?`img/d/${k}.jpg`:null};
 function eigeneKachel(t){
-  const name=t.slice(2),key=sorteKey(name);let a=0;
+  const name=t.slice(2),key=sorteKey(name),bild=bildVon(name);let a=0;
   for(const e of S.ein)if(e.kat==='anders'&&sorteKey(kanon('anders',e.was))===key)a+=e.anzahl||0;
-  return `<button class="kachel eigen" data-a="erfasse" data-k="anders" data-was="${esc(name)}"><span class="kn">${esc(name)}</span>${a?`<span class="kz">${anz(a)}×</span>`:''}</button>`;
+  return `<button class="kachel${bild?' k':' eigen'}" data-a="erfasse" data-k="anders" data-was="${esc(name)}">${bild?`<img src="${bild}" alt="" onerror="this.parentNode.classList.add('eigen');this.remove()">`:''}<span class="kn">${esc(name)}</span>${a?`<span class="kz">${anz(a)}×</span>`:''}</button>`;
 }
 function kachel(k){
   if(String(k).startsWith('a:'))return eigeneKachel(k);
