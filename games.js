@@ -163,7 +163,7 @@ function tafelHalb(total, name, y0, seed, runden) {
   let x = L + 8;
   for (let i = 0; i < n100; i++) { s += strich(x, T, i); x += (i + 1) % 5 === 0 ? 14 : 9; }
   const zeichen = Math.ceil(n50 / 2), schritt = Math.min(.08, .8 / Math.max(1, zeichen));
-  for (let i = 0; i < zeichen; i++) { const t = .12 + i * schritt, cx = R - (R - L) * t, cy = T + (B - T) * t, kreuz = 2 * i + 1 < n50;
+  for (let i = 0; i < zeichen; i++) { const t = .5 + (i - (zeichen - 1) / 2) * schritt, cx = R - (R - L) * t, cy = T + (B - T) * t, kreuz = 2 * i + 1 < n50;
     s += `<path d="M${j(cx - 7)} ${j(cy - 9)} L${j(cx + 7)} ${j(cy + 9)}${kreuz ? ` M${j(cx + 7)} ${j(cy - 9)} L${j(cx - 7)} ${j(cy + 9)}` : ''}"/>`; }
   x = L + 8;
   for (let i = 0; i < n20; i++) { s += strich(x, B, i); x += (i + 1) % 5 === 0 ? 14 : 9; }
