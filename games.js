@@ -212,7 +212,7 @@ function spielStarten() {
 /* ---------- Runde eintragen ---------- */
 let GR = null;
 function rundeSheet(g) {
-  if (g.typ === 'molotow') GR = { g, modus: ls.get('pf_g_modus', 'genau'), det: Object.fromEntries(g.spieler.map(p => [p, { k: '', w: 0, v: 0 }])) };
+  if (g.typ === 'molotow') GR = { g, modus: ls.get('pf_g_modus2', 'zehner'), det: Object.fromEntries(g.spieler.map(p => [p, { k: '', w: 0, v: 0 }])) };
   else GR = { g, trumpf: null, team: 0, pkt: '', match: null, weis: [0, 0] };
   grZeichnen();
 }
@@ -229,17 +229,17 @@ function grZeichnen() {
   const g = GR.g, box = S.sheet && S.sheet.dataset.typ === 'grunde' ? S.sheet.querySelector('.sheet') : sheet('', { typ: 'grunde' });
   const fokus = document.activeElement?.id, pos = document.activeElement?.selectionStart;
   if (g.typ === 'molotow') {
-    const { auto, k } = molotowRechne();
+    const { auto, k } = molotowRechne(), wz = w => GR.modus === 'zehner' ? w / 10 : w;
     box.innerHTML = `${kopfS('Runde ' + (molotowZustand(g).runden.length + 1))}
       <div class="seg"><button class="${GR.modus === 'genau' ? 'an' : ''}" data-a="g-modus" data-m="genau">Genaue Punkte</button><button class="${GR.modus === 'zehner' ? 'an' : ''}" data-a="g-modus" data-m="zehner">Schon durch 10</button></div>
-      <p class="hinweis">${GR.modus === 'genau' ? 'Z. B. 43 → 4. Fehlt nur noch einer, rechnet die App ihn aus (157 total).' : 'Fehlt nur noch einer, rechnet die App ihn aus (16 total).'}</p>
+      <p class="hinweis">${GR.modus === 'genau' ? 'Z. B. 43 → 4. Fehlt nur noch einer, rechnet die App ihn aus (157 total).' : 'Z. B. 4 für 43 Punkte. Weis auch in Zehnern (Stöck = 2). Fehlt nur noch einer, rechnet die App ihn aus (16 total).'}</p>
       ${g.spieler.map(p => { const d = GR.det[p], tot = k(p) + Math.round(d.w / 10) + d.v;
         return `<div class="g-ein">
           <div class="g-ein-kopf"><b>${esc(gName(p))}</b><span class="g-ein-tot" id="gt-${p}">${d.k === '' && !(auto && auto.p === p) ? '–' : '+' + tot}</span></div>
           <div class="g-ein-zeile"><input class="feld" id="gm-${p}" inputmode="numeric" placeholder="${auto && auto.p === p ? auto.v + ' (auto)' : 'Punkte'}" value="${esc(d.k)}" data-p="${p}">
             <button class="chip ${d.v ? 'an' : ''}" data-a="g-vorg" data-p="${p}">Vorgworfe${d.v ? ' +' + d.v : ''}</button>${d.v ? `<button class="g-null" data-a="g-vorg0" data-p="${p}" aria-label="Vorgworfe zurück">×</button>` : ''}</div>
-          <div class="g-weis"><span>Weis / Tischweis / Stöck${d.w ? ` <b>${d.w}</b> <button data-a="g-weis0" data-p="${p}">×</button>` : ''}</span>
-            ${WEIS.map(w => `<button data-a="g-weis" data-p="${p}" data-w="${w}">+${w}</button>`).join('')}<button data-a="g-weis" data-p="${p}" data-w="20">Stöck</button></div>
+          <div class="g-weis"><span>Weis / Tischweis / Stöck${d.w ? ` <b>${wz(d.w)}</b> <button data-a="g-weis0" data-p="${p}">×</button>` : ''}</span>
+            ${WEIS.map(w => `<button data-a="g-weis" data-p="${p}" data-w="${w}">+${wz(w)}</button>`).join('')}<button data-a="g-weis" data-p="${p}" data-w="20">Stöck</button></div>
         </div>`; }).join('')}
       <button class="btn gelb" data-a="g-rundeok">Runde speichern</button>`;
   } else {
@@ -283,7 +283,7 @@ function rundeSpeichern() {
     const fehlt = g.spieler.filter(p => GR.det[p].k === '' && !(auto && auto.p === p));
     if (fehlt.length) return toast('Es fehlen Punkte von ' + fehlt.map(gName).join(', '));
     const det = {}; g.spieler.forEach(p => { det[p] = { k: k(p), w: GR.det[p].w, v: GR.det[p].v }; });
-    ls.set('pf_g_modus', GR.modus);
+    ls.set('pf_g_modus2', GR.modus);
     zuegeSetzen(g, [...(g.zuege || []), { det, zeit: Date.now() }]);
   } else {
     if (!GR.trumpf) return toast('Welcher Trumpf?');
