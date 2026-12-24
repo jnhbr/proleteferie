@@ -279,3 +279,6 @@ textarea.feld{resize:vertical;font-size:16px;line-height:1.4}
   .g-molotow .g-rest{position:sticky;bottom:0;background:var(--grund);padding:4px 0 2px}
   .g-molotow .g-rest span{font-size:12px}
 }
+/* Molotow: Weis von der Hand zählt minus */
+.g-hand>span b{color:var(--gruen,#7bd389)}
+.g-hand>button{border-style:dashed}

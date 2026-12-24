@@ -50,7 +50,7 @@ function tschiggZustand(g) {
   }
   return { leben, striche, runde, fertig: !!verlierer, verlierer: verlierer ? [verlierer] : [], gewinner: [] };
 }
-const molotowPunkte = r => { const o = {}; for (const p in r.det) { const d = r.det[p]; o[p] = (d.k || 0) + Math.round((d.w || 0) / 10) + (d.v || 0); } return o; };
+const molotowPunkte = r => { const o = {}; for (const p in r.det) { const d = r.det[p]; o[p] = (d.k || 0) + Math.round((d.w || 0) / 10) - Math.round((d.h || 0) / 10) + (d.v || 0); } return o; };
 function molotowZustand(g) {
   const tot = {}; g.spieler.forEach(p => tot[p] = 0);
   const runden = (g.zuege || []).filter(z => z.det).map(molotowPunkte);
@@ -224,7 +224,7 @@ function spielStarten() {
 /* ---------- Runde eintragen ---------- */
 let GR = null;
 function rundeSheet(g) {
-  if (g.typ === 'molotow') GR = { g, modus: ls.get('pf_g_modus2', 'zehner'), det: Object.fromEntries(g.spieler.map(p => [p, { k: '', w: 0, v: 0 }])) };
+  if (g.typ === 'molotow') GR = { g, modus: ls.get('pf_g_modus2', 'zehner'), det: Object.fromEntries(g.spieler.map(p => [p, { k: '', w: 0, h: 0, v: 0 }])) };
   else GR = { g, trumpf: null, team: 0, pkt: '', match: null, weis: [0, 0] };
   grZeichnen();
 }
@@ -241,14 +241,16 @@ function grZeichnen() {
     const { auto, k } = molotowRechne(), wz = w => GR.modus === 'zehner' ? w / 10 : w;
     box.innerHTML = `${kopfS('Runde ' + (molotowZustand(g).runden.length + 1))}
       <div class="seg"><button class="${GR.modus === 'genau' ? 'an' : ''}" data-a="g-modus" data-m="genau">Genaue Punkte</button><button class="${GR.modus === 'zehner' ? 'an' : ''}" data-a="g-modus" data-m="zehner">Schon durch 10</button></div>
-      <p class="hinweis">${GR.modus === 'genau' ? 'Z. B. 43 → 4. Leer = 0 Punkte.' : 'Z. B. 4 für 43 Punkte. Weis auch in Zehnern (Stöck = 2). Leer = 0 Punkte.'}</p>
-      ${g.spieler.map(p => { const d = GR.det[p], tot = k(p) + Math.round(d.w / 10) + d.v;
+      <p class="hinweis">${GR.modus === 'genau' ? 'Z. B. 43 → 4. Leer = 0 Punkte. Weis von der Hand zählt minus.' : 'Z. B. 4 für 43 Punkte. Weis auch in Zehnern (Stöck = 2), von der Hand minus. Leer = 0 Punkte.'}</p>
+      ${g.spieler.map(p => { const d = GR.det[p], tot = k(p) + Math.round(d.w / 10) - Math.round(d.h / 10) + d.v;
         return `<div class="g-ein">
-          <div class="g-ein-kopf"><b>${esc(gName(p))}</b><span class="g-ein-tot" id="gt-${p}">+${tot}</span></div>
+          <div class="g-ein-kopf"><b>${esc(gName(p))}</b><span class="g-ein-tot" id="gt-${p}">${tot < 0 ? '−' : '+'}${Math.abs(tot)}</span></div>
           <div class="g-ein-zeile"><input class="feld" id="gm-${p}" inputmode="numeric" placeholder="0" value="${esc(d.k)}" data-p="${p}">
             <button class="chip ${d.v ? 'an' : ''}" data-a="g-vorg" data-p="${p}">Vorgworfe${d.v ? ' +' + d.v : ''}</button>${d.v ? `<button class="g-null" data-a="g-vorg0" data-p="${p}" aria-label="Vorgworfe zurück">×</button>` : ''}</div>
-          <div class="g-weis"><span>Weis / Tischweis / Stöck${d.w ? ` <b>${wz(d.w)}</b> <button data-a="g-weis0" data-p="${p}">×</button>` : ''}</span>
+          <div class="g-weis"><span>Tischweis / Stöck · plus${d.w ? ` <b>+${wz(d.w)}</b> <button data-a="g-weis0" data-p="${p}">×</button>` : ''}</span>
             ${WEIS.map(w => `<button data-a="g-weis" data-p="${p}" data-w="${w}">+${wz(w)}</button>`).join('')}<button data-a="g-weis" data-p="${p}" data-w="20">Stöck</button></div>
+          <div class="g-weis g-hand"><span>Weis von der Hand · minus${d.h ? ` <b>−${wz(d.h)}</b> <button data-a="g-hand0" data-p="${p}">×</button>` : ''}</span>
+            ${WEIS.map(w => `<button data-a="g-hand" data-p="${p}" data-w="${w}">−${wz(w)}</button>`).join('')}</div>
         </div>`; }).join('')}
       <button class="btn gelb" data-a="g-rundeok">Runde speichern</button>`;
   } else {
@@ -277,7 +279,7 @@ function grTeil() {
     for (const p of g.spieler) {
       const d = GR.det[p], inp = $('#gm-' + p), t = $('#gt-' + p);
       if (inp) inp.placeholder = '0';
-      if (t) t.textContent = '+' + (k(p) + Math.round(d.w / 10) + d.v);
+      if (t) { const n = k(p) + Math.round(d.w / 10) - Math.round(d.h / 10) + d.v; t.textContent = (n < 0 ? '−' : '+') + Math.abs(n); }
     }
   } else {
     const m = GR.trumpf ? g.einst.f[GR.trumpf] : 1, v = Math.min(157, zahl(GR.pkt));
@@ -289,7 +291,7 @@ function rundeSpeichern() {
   const g = spielVon(GR.g.id) || GR.g;
   if (g.typ === 'molotow') {
     const { auto, k } = molotowRechne();
-    const det = {}; g.spieler.forEach(p => { det[p] = { k: k(p), w: GR.det[p].w, v: GR.det[p].v }; });
+    const det = {}; g.spieler.forEach(p => { det[p] = { k: k(p), w: GR.det[p].w, h: GR.det[p].h, v: GR.det[p].v }; });
     ls.set('pf_g_modus2', GR.modus);
     zuegeSetzen(g, [...(g.zuege || []), { det, zeit: Date.now() }]);
   } else {
@@ -357,6 +359,8 @@ window.gamesKlick = function (a, el) {
     case 'g-vorg': GR.det[el.dataset.p].v++; grZeichnen(); return true;
     case 'g-weis': GR.det[el.dataset.p].w += +el.dataset.w; grZeichnen(); return true;
     case 'g-weis0': GR.det[el.dataset.p].w = 0; grZeichnen(); return true;
+    case 'g-hand': GR.det[el.dataset.p].h += +el.dataset.w; grZeichnen(); return true;
+    case 'g-hand0': GR.det[el.dataset.p].h = 0; grZeichnen(); return true;
     case 'g-vorg0': GR.det[el.dataset.p].v = 0; grZeichnen(); return true;
     case 'g-trumpf': GR.trumpf = el.dataset.t; grZeichnen(); return true;
     case 'g-team': GR.team = +el.dataset.t; if (GR.match != null) GR.match = GR.team; grZeichnen(); return true;

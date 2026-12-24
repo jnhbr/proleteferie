@@ -73,4 +73,4 @@ Der Worker (`worker/rechnung.js`) sichert stündlich (Minute 7, UTC) jeden Trip,
 ## Games
 - Gedrückt halten auf einem Spiel in der Liste: löschen (mit Rückgängig).
 - Hose abe / Tschigg passen mit 10 Spielern ohne Scrollen auf den Bildschirm.
-- Molotow: leeres Feld = 0 Punkte. Quer gedreht: grosse Tabelle links (Namen und Total bleiben stehen), Knöpfe rechts.
+- Molotow: leeres Feld = 0 Punkte. Weis von der Hand zählt minus (Feld `h`), Tischweis/Stöck plus (`w`). Quer gedreht: grosse Tabelle links (Namen und Total bleiben stehen), Knöpfe rechts.
