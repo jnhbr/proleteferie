@@ -61,3 +61,7 @@ Live: https://jnhbr.github.io/proleteferie/ · Repo: `jnhbr/proleteferie` (GitHu
 - `img/auschwitz.jpg`: «Auschwitz - The Gate of Death» (Flickr 10900546855), CC BY 2.0
 - `img/jass.jpg`: «Deutschweizer Jasskarten gefächert», CC BY-SA 4.0
 - `img/geld.jpg`: «Makro (monety)», CC0, und «Swiss Franc Currency - Switzerland Money», CC BY 2.0
+
+## Rechnung: wer hatte welches Getränk
+
+Bei Getränken auf einer fotografierten Rechnung wird pro Person gezählt (Name pro Glas antippen). Das Geld folgt den Gläsern (`anteile`). Nicht verteilte Getränke werden mit `offen: true` (und Zwischenstand `trinker`) gespeichert: Geld gleich auf alle am Tisch, in der Statistik zählen sie für niemanden. Nachtragen über das Band «Getränke ohne Person» in der Bar oder die rote Zeile im Verlauf.

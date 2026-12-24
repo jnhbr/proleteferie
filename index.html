@@ -280,6 +280,17 @@ a.btn{color:var(--text);text-decoration:none}
 .r-kat{background:#000;color:var(--text);border:1px solid var(--linie);font:600 16px var(--fliess);padding:8px 10px;border-radius:0;-webkit-appearance:none}
 .r-meta .mini span{display:flex;align-items:center;justify-content:center;font:400 14px var(--mono)}
 .r-fuer .chip{padding:9px 12px;font-size:14px}
+.t-chip i{font-style:normal;display:inline-block;min-width:18px;margin-left:7px;padding:2px 5px;background:var(--grund);color:var(--gelb);font:600 13px/1.1 var(--mono);text-align:center}
+.t-status{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:10px 0 8px;font-size:14px;color:var(--grau)}
+.t-status.fertig span{color:var(--gelb)}
+.t-status button{color:var(--grau);font-size:13px;text-decoration:underline;text-underline-offset:3px}
+.t-spaeter{border-left:3px solid var(--gelb);padding-left:10px}
+.offen-band{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;margin:0 0 10px;padding:12px 14px;border:1px solid var(--gelb);text-align:left;color:var(--text)}
+.offen-band span{font-size:13px;color:var(--grau);line-height:1.35}
+.offen-band b{display:block;font:800 19px/1.1 var(--kopf);text-transform:uppercase;color:var(--text)}
+.offen-band i{font-style:normal;flex:none;background:var(--gelb);color:var(--grund);font:800 15px/1 var(--kopf);text-transform:uppercase;padding:9px 12px}
+.q-offen .q-sub{color:#b5481f;font-weight:600}
+.z-was{margin:6px 0 4px}.z-was b{display:block;font:800 26px/1.05 var(--kopf);text-transform:uppercase}.z-was span{display:block;margin-top:4px;font-size:14px;color:var(--grau)}
 .r-trink{display:grid;grid-template-columns:1fr 110px;gap:10px;align-items:center;margin-top:14px}
 .r-trink small{display:block;color:var(--grau);font-size:12px;margin-top:3px}
 .r-summe{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;margin:16px 0 12px;padding-top:12px;border-top:1px solid var(--text)}
@@ -410,7 +421,7 @@ function statistik(){
   for(const e of S.ein){
     if(!e.fuer?.length)continue;
     const key=e.kat==='anders'?(kanon('anders',e.was)||'Anderes'):KAT[e.kat]?.n||e.kat;
-    for(const f of e.fuer){const a=anteilVon(e,f);p[f]=p[f]||leer();p[f].usgae+=e.betrag*a;p[f].liter+=(e.liter||0)*a;if(istGetraenk(e)){p[f].drinks+=e.anzahl*a;p[f].proKat[key]=(p[f].proKat[key]||0)+e.anzahl*a;const so=sorteVon(e);if(so){const m=p[f].sorten[e.kat]=p[f].sorten[e.kat]||{};m[so]=(m[so]||0)+e.anzahl*a}}}
+    for(const f of e.fuer){const a=anteilVon(e,f);p[f]=p[f]||leer();p[f].usgae+=e.betrag*a;p[f].liter+=e.offen?0:(e.liter||0)*a;if(istGetraenk(e)&&!e.offen){p[f].drinks+=e.anzahl*a;p[f].proKat[key]=(p[f].proKat[key]||0)+e.anzahl*a;const so=sorteVon(e);if(so){const m=p[f].sorten[e.kat]=p[f].sorten[e.kat]||{};m[so]=(m[so]||0)+e.anzahl*a}}}
     const so=sorteVon(e);if(so){const m=sorten[e.kat]=sorten[e.kat]||{};m[so]=(m[so]||0)+(e.anzahl||0)}
     if(istGetraenk(e))k[e.kat==='anders'?'a:'+key:e.kat]=(k[e.kat==='anders'?'a:'+key:e.kat]||0)+e.anzahl;
   }
@@ -475,6 +486,51 @@ function kachel(k){
   const fehlt=FEHLT.has(k);
   return `<button class="kachel${klein?' k':''}${fehlt?' ohnebild':''}" data-a="erfasse" data-k="${k}">${fehlt?'':`<img src="${K.img}" alt="" onerror="FEHLT.add('${k}');this.parentNode.classList.add('ohnebild');this.remove()">`}<span class="kn">${esc(K.n)}</span>${info?`<span class="kz">${info}</span>`:''}</button>`;
 }
+const offeneGetraenke=()=>S.ein.filter(e=>e.offen&&istGetraenk(e)).sort((a,b)=>a.zeit-b.zeit);
+function offenBand(){
+  const o=offeneGetraenke();if(!o.length||istZu())return'';
+  const n=o.reduce((a,e)=>a+(e.anzahl||0)-tSum(e.trinker),0);
+  return `<button class="offen-band" data-a="zuordnen" data-id="${o[0].id}"><span><b>${anz(n)} ${n===1?'Getränk':'Getränke'} ohne Person</b>von Rechnungen · zählen noch für niemanden</span><i>Zuteilen</i></button>`;
+}
+// Nachtragen, wer ein Getränk von einer Rechnung hatte
+let Z=null;
+function zuordnen(id){
+  const e=S.ein.find(x=>x.id===id);if(!e)return;
+  if(istZu())return toast('Der Trip ist abgeschlossen');
+  Z={id,t:{...(e.trinker||{})}};
+  sheet('<div id="z-inhalt"></div>',{fest:true,typ:'zuordnen'});zRender();
+}
+function zRender(){
+  const box=$('#z-inhalt'),e=Z&&S.ein.find(x=>x.id===Z.id);if(!box||!e)return;
+  const rest=offeneGetraenke().filter(x=>x.id!==e.id).length;
+  box.innerHTML=`${kopfS('Wer hatte das?',false)}
+  <p class="z-was"><b>${zeilenTitel(e)}</b><span>${esc([e.rechnungName,datumKurz(new Date(e.zeit)),wg()+' '+geld(e.betrag)].filter(Boolean).join(' · '))}</span></p>
+  ${trinkerHtml(Z.t,e.anzahl,'z',0)}
+  <p class="r-hinweis">Bezahlt wird danach nach Gläsern: wer 2 von 4 hatte, zahlt die Hälfte.</p>
+  <button class="btn gelb" data-a="z-speichere">${tSum(Z.t)>=e.anzahl?(rest?'Speichern, nächstes':'Speichern'):'Zwischenstand speichern'}</button>
+  <button class="btn leise" data-a="z-bearb" style="margin-top:6px">Eintrag bearbeiten</button>`;
+}
+function zKlick(a,el){
+  const e=Z&&S.ein.find(x=>x.id===Z.id);if(!e){Z=null;return schliesse()}
+  if(a==='z-t')tPlus(Z.t,el.dataset.id,e.anzahl);
+  else if(a==='z-t0')Z.t={};
+  else if(a==='z-bearb'){Z=null;schliesse();setTimeout(()=>erfasse(e.kat,e),250);return}
+  else if(a==='z-speichere'){
+    const ref=fb.db.doc(`${pfad()}/eintraege/${e.id}`),del=firebase.firestore.FieldValue.delete();
+    if(tSum(Z.t)>=e.anzahl){
+      const d=tFuer(Z.t);
+      ref.update({fuer:d.fuer,anteile:d.anteile||del,teilung:del,fix:del,offen:del,trinker:del,geaendert:Date.now()}).catch(fehler);
+      const naechstes=offeneGetraenke().find(x=>x.id!==e.id);
+      Z=null;schliesse();toast('Zugeteilt');
+      if(naechstes)setTimeout(()=>zuordnen(naechstes.id),300);
+    }else{
+      const n=tSum(Z.t);if(n)ref.update({trinker:Z.t,geaendert:Date.now()}).catch(fehler);
+      Z=null;schliesse();toast(n?`Zwischenstand gespeichert, ${anz(e.anzahl-n)} noch offen`:'Noch offen');
+    }
+    return;
+  }
+  zRender();
+}
 function saldoHtml(){
   const id=ichId();if(!id)return'';
   const v=r2(saldi()[id]||0);
@@ -489,7 +545,7 @@ const FOTO_SYM='<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3
 const zelle=k=>`<button class="zelle" data-a="erfasse" data-k="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${KOST_SYM[k]}</svg>${esc(KAT[k].n)}</button>`;
 // Startseite: vier Getränke gross, darunter eine Symbolzeile für Kosten, Anderes und Rechnung
 function barHtml(){
-  return `${saldoHtml()}<div class="felder">${['bier',...rechtsKacheln()].map(kachel).join('')}</div>
+  return `${saldoHtml()}${offenBand()}<div class="felder">${['bier',...rechtsKacheln()].map(kachel).join('')}</div>
   <div class="zellen${rechnungAn()?'':' vier'}">${KLEIN.map(zelle).join('')}<button class="zelle" data-a="erfasse" data-k="anders"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Anderes</button>${rechnungAn()?`<button class="zelle gelb" data-a="rechnung" aria-label="Rechnung fotografieren"><svg viewBox="0 0 24 24" aria-hidden="true">${FOTO_SYM}</svg>Rechnung</button>`:''}</div>`;
 }
 function fuerText(e){
@@ -510,6 +566,7 @@ function quittungKopf(titel){
 function verlaufZeile(e){
   const was=e.kat!=='anders'&&!GROSS.includes(e.kat)&&e.was?esc(e.was)+' · ':'';
   const fx=e.orig?` · ${esc(e.orig.wg)} ${geld(e.orig.betrag)}${e.kurs?.prov?' (prov.)':''}`:'';
+  if(e.offen&&istGetraenk(e))return `<button class="q-zeile q-offen" data-a="zuordnen" data-id="${e.id}"><span>${zeilenTitel(e)}</span><span>${geld(e.betrag)}</span><span class="q-sub">${was}Wer hatte das? Antippen zum Nachtragen${fx}</span></button>`;
   return `<button class="q-zeile" data-a="bearbeite" data-id="${e.id}"><span>${zeilenTitel(e)}</span><span>${geld(e.betrag)}</span><span class="q-sub">${was}${esc(pname(e.zahler))} für ${esc(fuerText(e))}${fx}</span></button>`;
 }
 // Eine fotografierte Rechnung: eine Zeile mit dem Lokal, aufklappbar mit Posten und Anteil pro Person
@@ -1095,6 +1152,7 @@ function speichere(){
   if(F.kat==='bier'&&F.groesse){doc.groesse=F.groesse;doc.liter=Math.round(F.groesse*doc.anzahl*1000)/1000}
   const alt=F.id&&S.ein.find(y=>y.id===F.id);
   if(alt?.rechnung){doc.rechnung=alt.rechnung;if(alt.rechnungName)doc.rechnungName=alt.rechnungName}
+  if(alt?.offen&&g&&!doc.anteile&&doc.fuer.length===alt.fuer.length&&doc.fuer.every(id=>alt.fuer.includes(id))){doc.offen=true;if(alt.trinker&&tSum(alt.trinker)<=doc.anzahl)doc.trinker=alt.trinker}
   if(alt?.orig&&r2(alt.betrag)===doc.betrag){doc.orig=alt.orig;if(alt.kurs)doc.kurs=alt.kurs}
   const col=fb.db.collection(`${pfad()}/eintraege`);
   if(g&&doc.anzahl>0)infoRef().update({['preise.'+preisKey(F.kat,doc.was,F.groesse)]:r2(betrag/doc.anzahl)}).catch(()=>{});
@@ -1144,11 +1202,22 @@ async function rechnungDatei(datei){
     rechnungSheet(d);
   }catch(e){R=null;schliesse();toast(navigator.onLine?'Rechnung nicht gelesen: '+e.message:'Zum Lesen der Rechnung braucht es Netz')}
 }
+// Getränke einer Rechnung: pro Person zählen, wer wie viele hatte (t = {personId: Anzahl})
+const rG=p=>p.kat==='anders'?!!p.getraenk:!!KAT[p.kat]?.g;
+const tSum=t=>Object.values(t||{}).reduce((a,b)=>a+b,0);
+function trinkerHtml(t,anzahl,pre,i){
+  const pers=personen(),s=tSum(t),fertig=s>=anzahl;
+  return `<div class="t-status${fertig?' fertig':''}"><span>${fertig?`Alle ${anz(anzahl)} verteilt`:s?`${anz(s)} von ${anz(anzahl)} verteilt`:anzahl===1?'Wer hatte es? Name antippen':`Wer hatte die ${anz(anzahl)}? Pro Glas einmal antippen`}</span>${s?`<button data-a="${pre}-t0" data-i="${i}">Neu verteilen</button>`:''}</div>
+  <div class="chips r-fuer">${pers.map(x=>`<button class="chip t-chip${t[x.id]?' an':''}" data-a="${pre}-t" data-i="${i}" data-id="${x.id}">${esc(x.name)}${t[x.id]?`<i>${anz(t[x.id])}</i>`:''}</button>`).join('')}</div>`;
+}
+function tPlus(t,id,anzahl){if(tSum(t)>=anzahl){toast(`Alle ${anz(anzahl)} sind verteilt. Mit «Neu verteilen» ändern.`);return}t[id]=(t[id]||0)+1}
+// Fertig verteilt → wer zahlt wie viel richtet sich nach den Gläsern
+function tFuer(t){const ids=Object.keys(t).filter(id=>t[id]>0),d={fuer:ids};if(ids.length>1&&new Set(ids.map(id=>t[id])).size>1)d.anteile=Object.fromEntries(ids.map(id=>[id,t[id]]));return d}
 function rechnungSheet(d){
   const alle=personen().map(p=>p.id);
   sheet('<div id="r-inhalt"></div>',{fest:true,typ:'rechnung'});
   R={ort:String(d.ort||'').trim(),wg:String(d.waehrung||'').toUpperCase(),total:r2(+d.total||0),trink:r2(+d.trinkgeld||0),zahler:ichId(),
-    posten:d.posten.map(p=>({original:p.original||'',was:p.was||p.original||'',kat:R_KATS.includes(p.kat)?p.kat:'anders',getraenk:!!p.getraenk,anzahl:p.anzahl>0?p.anzahl:1,betrag:r2(+p.betrag||0),liter:p.liter>0?p.liter:0,fuer:[...alle]}))};
+    posten:d.posten.map(p=>({original:p.original||'',was:p.was||p.original||'',kat:R_KATS.includes(p.kat)?p.kat:'anders',getraenk:!!p.getraenk,anzahl:p.anzahl>0?p.anzahl:1,betrag:r2(+p.betrag||0),liter:p.liter>0?p.liter:0,fuer:[...alle],t:{}}))};
   rRender();rKursHolen();
 }
 async function rKursHolen(){
@@ -1177,12 +1246,13 @@ function rRender(){
     <div class="r-meta">${p.original&&p.original!==p.was?`<span class="r-orig">${esc(p.original)}</span>`:''}
       <select class="r-kat" data-r="kat" data-i="${i}" aria-label="Kategorie">${R_KATS.map(k=>`<option value="${k}"${p.kat===k?' selected':''}>${esc(KAT[k].n)}</option>`).join('')}</select>
       <span class="mini"><button data-a="r-anz" data-i="${i}" data-d="-1" aria-label="Weniger">−</button><span>${anz(p.anzahl)}×</span><button data-a="r-anz" data-i="${i}" data-d="1" aria-label="Mehr">+</button></span></div>
-    <div class="chips r-fuer"><button class="chip dunkel${p.fuer.length===pers.length?' an':''}" data-a="r-alle" data-i="${i}">Alle</button>${pers.map(x=>`<button class="chip${p.fuer.includes(x.id)?' an':''}" data-a="r-fuer" data-i="${i}" data-id="${x.id}">${esc(x.name)}</button>`).join('')}</div>
+    ${rG(p)?trinkerHtml(p.t,p.anzahl,'r',i):`<div class="chips r-fuer"><button class="chip dunkel${p.fuer.length===pers.length?' an':''}" data-a="r-alle" data-i="${i}">Alle</button>${pers.map(x=>`<button class="chip${p.fuer.includes(x.id)?' an':''}" data-a="r-fuer" data-i="${i}" data-id="${x.id}">${esc(x.name)}</button>`).join('')}</div>`}
   </div>`).join('')}
   <button class="btn leise" data-a="r-neu">+ Posten hinzufügen</button>
   <div class="r-trink"><span>Trinkgeld / Service<small>gleich auf alle am Tisch</small></span><input class="feld r-betr" data-r="trink" inputmode="decimal" value="${rZahlText(R.trink)}" placeholder="0,00" aria-label="Trinkgeld"></div>
   <div class="r-summe" id="r-summe"></div>
-  <button class="btn gelb" data-a="r-speichere">Alles eintragen</button>
+  ${(()=>{const n=R.posten.filter(p=>p.betrag>0&&rG(p)&&tSum(p.t)<p.anzahl).reduce((a,p)=>a+p.anzahl-tSum(p.t),0);
+    return n?`<p class="r-hinweis t-spaeter">${anz(n)} ${n===1?'Getränk ist':'Getränke sind'} noch niemandem zugeteilt. Du kannst das später im Verlauf nachtragen. Bis dahin zählen sie in der Statistik für niemanden, bezahlt wird gleichmässig von allen am Tisch.</p><button class="btn gelb" data-a="r-speichere">Eintragen, Rest später</button>`:'<button class="btn gelb" data-a="r-speichere">Alles eintragen</button>'})()}
   <button class="btn leise" data-a="r-zu" style="margin-top:6px">Abbrechen</button>`;
   rSumme();
 }
@@ -1210,9 +1280,11 @@ function rKlick(a,el){
   if(a==='r-zahler')R.zahler=el.dataset.id;
   else if(a==='r-fuer'){const id=el.dataset.id;p.fuer=p.fuer.includes(id)?p.fuer.filter(x=>x!==id):[...p.fuer,id]}
   else if(a==='r-alle')p.fuer=p.fuer.length===alle.length?[]:[...alle];
-  else if(a==='r-anz'){const n=Math.max(1,p.anzahl+ +el.dataset.d);if(p.betrag)p.betrag=r2(p.betrag/p.anzahl*n);p.anzahl=n}
+  else if(a==='r-anz'){const n=Math.max(1,p.anzahl+ +el.dataset.d);if(p.betrag)p.betrag=r2(p.betrag/p.anzahl*n);p.anzahl=n;if(tSum(p.t)>n)p.t={}}
+  else if(a==='r-t')tPlus(p.t,el.dataset.id,p.anzahl);
+  else if(a==='r-t0')p.t={};
   else if(a==='r-weg')R.posten.splice(i,1);
-  else if(a==='r-neu')R.posten.push({original:'',was:'',kat:'anders',getraenk:false,anzahl:1,betrag:0,liter:0,fuer:[...alle]});
+  else if(a==='r-neu')R.posten.push({original:'',was:'',kat:'anders',getraenk:false,anzahl:1,betrag:0,liter:0,fuer:[...alle],t:{}});
   else if(a==='r-zu'){R=null;return schliesse()}
   else if(a==='r-speichere')return rSpeichere();
   rRender();
@@ -1223,23 +1295,28 @@ function rSpeichere(){
   const ps=R.posten.filter(p=>p.betrag>0);
   if(!ps.length)return toast('Keine Posten mit Betrag');
   const ohne=ps.find(p=>!p.was.trim());if(ohne)return toast('Ein Posten hat keinen Namen');
-  const leer=ps.find(p=>!p.fuer.length);if(leer)return toast(`Wer hatte «${leer.was}»?`);
+  const leer=ps.find(p=>!rG(p)&&!p.fuer.length);if(leer)return toast(`Wer hatte «${leer.was}»?`);
   if(R.kurs==='laden')return toast('Wechselkurs wird noch geholt …');
   const fx=R.wg&&R.wg!==wg()&&R.kurs?.r?R.kurs:null;
   const umr=b=>fx?r2(b*fx.r):r2(b),fxF=b=>fx?{orig:{wg:R.wg,betrag:r2(b)},kurs:{r:fx.r,datum:fx.datum,prov:true}}:{};
   const rech=rid(8),rname=R.ort.trim()||'Rechnung',jetzt=Date.now(),von=ichId(),col=fb.db.collection(`${pfad()}/eintraege`),batch=fb.db.batch(),refs=[];
   const neu=doc=>{const ref=col.doc();batch.set(ref,doc);refs.push(ref)};
+  // Am Tisch: wer bei Essen angewählt ist oder ein Getränk hatte; nicht verteilte Getränke zahlen vorerst alle am Tisch
+  let tisch=[...new Set([...ps.filter(p=>!rG(p)).flatMap(p=>p.fuer),...ps.filter(rG).flatMap(p=>Object.keys(p.t).filter(id=>p.t[id]>0))])];
+  if(!tisch.length)tisch=personen().map(x=>x.id);
   ps.forEach((p,i)=>{
-    const g=p.kat==='anders'?!!p.getraenk:!!KAT[p.kat].g,was=p.was.trim();
+    const g=rG(p),was=p.was.trim();
     const doc={kat:p.kat,was:was===KAT[p.kat].n?'':kanon(p.kat,was),anzahl:g?p.anzahl:1,betrag:umr(p.betrag),...fxF(p.betrag),zahler:R.zahler,fuer:p.fuer,getraenk:g,zeit:jetzt+i,von,geaendert:jetzt,rechnung:rech,rechnungName:rname};
+    if(g){if(tSum(p.t)>=p.anzahl)Object.assign(doc,tFuer(p.t));else{doc.fuer=tisch;doc.offen=true;if(tSum(p.t))doc.trinker=p.t}}
     if(p.kat==='bier'&&p.liter>0){doc.groesse=p.liter;doc.liter=Math.round(p.liter*doc.anzahl*1000)/1000}
     neu(doc);
   });
-  if(R.trink>0){const tisch=[...new Set(ps.flatMap(p=>p.fuer))];
+  if(R.trink>0){
     neu({kat:'anders',was:'Trinkgeld',anzahl:1,betrag:umr(R.trink),...fxF(R.trink),zahler:R.zahler,fuer:tisch,getraenk:false,zeit:jetzt+ps.length,von,geaendert:jetzt,rechnung:rech,rechnungName:rname})}
   batch.commit().catch(fehler);
   R=null;schliesse();
-  toast(`${rname} eingetragen (${refs.length} Posten)`,[['Rückgängig',()=>{const b=fb.db.batch();refs.forEach(r=>b.delete(r));b.commit().catch(fehler);toast('Rückgängig gemacht')}]]);
+  const nOffen=ps.filter(p=>rG(p)&&tSum(p.t)<p.anzahl).length;
+  toast(`${rname} eingetragen (${refs.length} Posten)${nOffen?' · Getränke später zuteilen':''}`,[['Rückgängig',()=>{const b=fb.db.batch();refs.forEach(r=>b.delete(r));b.commit().catch(fehler);toast('Rückgängig gemacht')}]]);
 }
 /* Gedrückt halten im Verlauf: Löschen */
 let halteT=null,halteEl=null,halteXY=null,halteSchluck=false;
@@ -1284,11 +1361,13 @@ document.addEventListener('click',e=>{
   const el=e.target.closest('[data-a]');if(!el)return;const a=el.dataset.a;
   if(a.startsWith('f-'))return formKlick(a,el);
   if(a.startsWith('r-'))return rKlick(a,el);
+  if(a.startsWith('z-'))return zKlick(a,el);
   switch(a){
     case 'zu':schliesse();break;
     case 'ansicht':S.ansicht=el.dataset.v;render();scrollTo(0,0);break;
     case 'erfasse':erfasse(el.dataset.k,null,el.dataset.was||'');break;
     case 'rechnung':rechnungStart();break;
+    case 'zuordnen':zuordnen(el.dataset.id);break;
     case 'bearbeite':{const x=S.ein.find(y=>y.id===el.dataset.id);if(x){if(istZu())return toast('Der Trip ist abgeschlossen');erfasse(x.kat,x)}break}
     case 'teile':teilen();break;
     case 'linkteile':linkTeile(false);break;
