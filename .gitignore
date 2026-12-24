@@ -3,3 +3,5 @@ design/roh/
 worker/.wrangler/
 worker/node_modules/
 .dev.vars
+KRAKAU.md
+krakau-reisedaten.json

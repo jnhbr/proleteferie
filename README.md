@@ -34,10 +34,17 @@ Live: https://jnhbr.github.io/proleteferie/ · Repo: `jnhbr/proleteferie` (GitHu
 - **Kleine iPhones** (Höhe ≤ 700 px oder Breite ≤ 360 px): kleinere Schrift auf der Startseite.
 - **Biersorten**: Sorte steht im Feld `was` (Formular «Sorte (freiwillig)» mit Knöpfen der bisherigen Sorten, Gemini schreibt sie kurz). Rangliste zeigt pro Person «3 Bier (2 Guinness, 1 Weizen)», «Alle Getränke» die Sorten unter Bier. Schreibweisen werden zusammengefasst (`sorteKey`: «Weizenbier» = «weizen»). Kachel bleibt eine.
 - **Startseite** (Variante 2 aus 5, 23.12.2026, Screenshots in `design/varianten/`): Bier gross links über die ganze Höhe, Gin Tonic, Espresso Martini und Aperol rechts übereinander (passen sich der Bildschirmhöhe an), darunter eine Symbolzeile Uber · Essen · Unterkunft · Anderes · Rechnung (gelb). Kein Scrollen/Federn, getestet 375×667 und 393×852.
+- **Reise-Übersicht** (seit 24.12.2026, `reise.js` + `reise.css`): App startet mit Kacheln Finanzen (gross, öffnet die Bar), Flug, Unterkunft, Aktivitäten, Wo ist, Games, Stadt-Infos. Raster-Knopf links in der Bar-Navigation führt zurück.
+- **Reisedaten** (Trip-Menü → «Reisedaten (Flug, Unterkunft)»): JSON nur in Firestore `info.reise`, nie im Repo (Namen, Buchungscodes, Adresse). Felder: `stadt`, `checkinStunden`, `tarif`, `flug[]` (nr, von, nach, vonOrt, nachOrt, ab/an ISO mit Zeitzone, op, typ), `gepaeck[]`, `flugHinweise[]`, `flugLinks[{t,u}]`, `buchungen[{code,namen}]`, `unterkunft{typ,name,kurz,adresse,lat,lng,checkin,checkout,host,code,gebuchtVon,link,fotos[],infos[],zimmer[],regeln[]}`, optional `aktivitaeten[]` (werden nach Titel ohne Doppel angelegt).
+- **Flug**: Bordkarten-Look, Check-in-Countdown, pro Person «Ich bin eingecheckt» (`info.checkin.<flugnr>.<personId>`).
+- **Aktivitäten** (`aktivitaeten`): Titel, Tag/Zeit, Ort, Notiz, Status Idee/Geplant/Gebucht; Tickets als Foto oder PDF (≤ 700 KB) in `tickets` (base64).
+- **Wo ist**: Leaflet 1.9.4 + OpenStreetMap (dunkel gefiltert), Unterkunft als Haus, Standort teilen freiwillig (`standorte/<personId>`, nur solange die App offen ist, alle 20 s / 25 m, Ausschalten löscht), Treffpunkt per Kartentipp oder «Hier treffen» (`info.treffpunkt`) mit Fussweg-Link.
+- **Games** (`games.js`, Sammlung `spiele`, live auf allen Geräten): Hose abe (Leben, Schwimmen, «bis einer übrig»), Tschigg (Leben, Striche oder ohne), Molotow (genaue Punkte oder schon durch 10, letzter automatisch, Weis/Tischweis/Stöck, Vorgworfe +1, Ziel änderbar, manuell beenden), Schieber (Kreide-Jasstafel, Ziel 2500, Faktoren, Match 257, Rest auf 157, Weis/Stöck). Spieler und Einstellungen pro Spiel, Rückgängig, Rangliste Games auch in der Rangliste.
+- **Stadt-Infos** (nur wenn `reise.stadt` gesetzt oder Polen + «Krak…»): Notruf, Złoty-Rechner (EZB-Kurs), Polnisch mit Aussprache, Geld, Regeln, Verkehr, Tipps. Weitere Städte in `STADT` in `reise.js`.
 
 ## Technik
 - Eine Datei `index.html` (Vanilla JS), Texte auf Hochdeutsch (Schweizer Rechtschreibung), Design: Barkarte (schwarz, MST-Gelb #fff139) + Quittung (Papier, IBM Plex Mono)
-- Daten: Firestore im Projekt **meine-r** unter `proleteferie/<code>/<info|eintraege|zahlungen>` (Kontingent für neue Firebase-Projekte voll).
+- Daten: Firestore im Projekt **meine-r** unter `proleteferie/<code>/<info|eintraege|zahlungen|aktivitaeten|tickets|standorte|spiele>` (Kontingent für neue Firebase-Projekte voll).
   Regeln in `~/Desktop/Claude/Projekte/pflanzis/firestore.rules` (gilt für Rezepte + Pflanzis + Proleteferie, alle Blöcke behalten),
   deployen mit `firebase deploy --only firestore:rules --project meine-r` im Pflanzis-Ordner.
 - Offline: Firestore-Persistenz (Einträge in der Bar ohne Netz werden später synchronisiert) + Service Worker `sw.js` (bei neuen Dateien Cache-Version erhöhen).

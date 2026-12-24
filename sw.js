@@ -1,5 +1,5 @@
-const C='proleteferie-v12';
-const F=['./','index.html','config.js','katalog.js','manifest.json','icon-192.png','apple-touch-icon.png',
+const C='proleteferie-v13';
+const F=['./','index.html','config.js','katalog.js','reise.js','games.js','reise.css','manifest.json','icon-192.png','apple-touch-icon.png',
   'img/bier.jpg','img/gin.jpg','img/espresso.jpg','img/aperol.jpg','img/essen.jpg','img/uber.jpg','img/unterkunft.jpg'];
 // Firebase-Bausteine (feste Version) auf dem Handy behalten: Start klappt auch bei schlechtem Netz
 const FB=['app','firestore'].map(f=>`https://www.gstatic.com/firebasejs/10.12.0/firebase-${f}-compat.js`);

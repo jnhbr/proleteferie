@@ -13,9 +13,12 @@
 <link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600&family=Big+Shoulders+Display:wght@700;800&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600&family=Big+Shoulders+Display:wght@700;800&family=IBM+Plex+Mono:wght@400;600&family=Caveat:wght@600&display=swap" rel="stylesheet">
 <script src="config.js"></script>
 <script src="katalog.js"></script>
+<script src="reise.js"></script>
+<script src="games.js"></script>
+<link rel="stylesheet" href="reise.css">
 <style>
 :root{--grund:#0a0a09;--flaeche:#131311;--linie:#2a2925;--text:#f2efe6;--grau:#8c887c;--gelb:#fff139;--papier:#f1ede1;--tinte:#1c1b18;--tinte2:#6b665a;--rot:#c9442f;
 --kopf:'Big Shoulders Display',Impact,sans-serif;--fliess:Archivo,system-ui,sans-serif;--mono:'IBM Plex Mono',ui-monospace,monospace}
@@ -101,7 +104,7 @@ html.fest body{position:fixed;inset:0;width:100%}
 
 /* Navigation */
 .nav{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--grund);border-top:1px solid var(--linie);padding-bottom:env(safe-area-inset-bottom)}
-.nav div{max-width:520px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr)}
+.nav div{max-width:520px;margin:0 auto;display:grid;grid-template-columns:48px repeat(4,1fr)}
 .nav button{position:relative;padding:18px 2px 16px;font:600 12px/1 var(--fliess);letter-spacing:.1em;text-transform:uppercase;color:var(--grau)}
 .nav button.an{color:var(--text)}
 .nav button.an::before{content:'';position:absolute;top:-1px;left:22%;right:22%;height:2px;background:var(--gelb)}
@@ -350,7 +353,7 @@ async function ladeFirebase(){
 }
 function oeffne(code){
   fb.unsub.forEach(u=>u());fb.unsub=[];
-  S.code=code||null;S.info=null;S.ein=[];S.zahl=[];S.ansicht='bar';
+  S.code=code||null;S.info=null;S.ein=[];S.zahl=[];S.ansicht='start';
   if(code)ls.set('pf_aktiv',code);else ls.del('pf_aktiv');
   render();
   if(!code||!fb.db)return;
@@ -360,6 +363,7 @@ function oeffne(code){
   },fehler));
   fb.unsub.push(fb.db.collection(`${pfad(code)}/eintraege`).onSnapshot({includeMetadataChanges:true},q=>{if(q.metadata.hasPendingWrites){if(!S.pendSeit){S.pendSeit=Date.now();setTimeout(()=>S.code&&render(),3200)}}else S.pendSeit=0;S.ein=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.zeit-a.zeit);render()},fehler));
   fb.unsub.push(fb.db.collection(`${pfad(code)}/zahlungen`).onSnapshot(q=>{S.zahl=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.zeit-a.zeit);render()},fehler));
+  window.reiseOeffne?.(code);
 }
 const infoRef=()=>fb.db.doc(`${pfad()}/info/trip`);
 
@@ -419,6 +423,8 @@ function render(){
   const app=$('#app');
   if(!S.code){document.documentElement.classList.remove('fest');app.innerHTML=startHtml();return}
   if(!S.info){app.innerHTML='<div class="laden">Trip wird geladen …</div>';return}
+  // Reise-Kacheln (reise.js, games.js) zeichnen sich selbst, ohne Finanz-Navigation
+  if(window.RV?.[S.ansicht]){document.documentElement.classList.remove('fest');app.innerHTML=RV[S.ansicht]();window.nachRender?.();if(!ichId()&&!S.sheet)werBischDu();return}
   const v={bar:barHtml,verlauf:verlaufHtml,abr:abrHtml,rang:rangHtml}[S.ansicht]||barHtml;
   document.documentElement.classList.toggle('fest',S.ansicht==='bar');
   app.innerHTML=`<div class="wrap ${S.ansicht==='bar'?'bar':''} ${istZu()?'zu':''}">${kopfHtml()}${v()}</div>${navHtml()}`;
@@ -448,7 +454,7 @@ function kopfHtml(){
 }
 function navHtml(){
   const b=[['bar','Bar'],['verlauf','Verlauf'],['abr','Abrechnung'],['rang','Rangliste']];
-  return `<nav class="nav"><div>${b.map(([k,t])=>`<button data-a="ansicht" data-v="${k}" class="${S.ansicht===k?'an':''}">${t}</button>`).join('')}</div></nav>`;
+  return `<nav class="nav"><div><button data-a="ansicht" data-v="start" class="nav-heim" aria-label="Übersicht"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/></svg></button>${b.map(([k,t])=>`<button data-a="ansicht" data-v="${k}" class="${S.ansicht===k?'an':''}">${t}</button>`).join('')}</div></nav>`;
 }
 // Die drei Kacheln rechts vom Bier: pro Trip wählbar (Standard Gin/Espresso/Aperol, sonst «a:Wodka» aus dem Katalog)
 const STD_RECHTS=['gin','espresso','aperol'];
@@ -586,7 +592,7 @@ function rangHtml(){
     const so=Object.entries(sorten[kat]||{}).sort((a,b)=>b[1]-a[1]),nm=sortenNamen(kat),ohne=v-so.reduce((a,[,n])=>a+n,0);
     if(so.length)z+=so.map(([s2,n])=>`<span class="sorte">${esc(nm[s2]||s2)}</span><span class="sorte">${anz(n)}×</span>`).join('')+(ohne>0.004?`<span class="sorte">${kat==='bier'?'ohne Sorte':'klassisch'}</span><span class="sorte">${anz(ohne)}×</span>`:'');
     return z}).join('');
-  if(!S.ein.length)return `<div class="abschnitt">Rangliste</div><p class="text">Sobald etwas eingetragen ist, erscheint hier die Rangliste.</p>`;
+  if(!S.ein.length)return `<div class="abschnitt">Rangliste</div><p class="text">Sobald etwas eingetragen ist, erscheint hier die Rangliste.</p>${window.gamesRang?.()||''}`;
   const kap=personen().map(x=>({...x,l:p[x.id]?.liter||0})).filter(x=>x.l>0).sort((a,b)=>b.l-a.l);
   const kapHtml=kap.length?klapp('kapitaen','Bierkapitän',`${kap[0].name} · ${liter(kap[0].l)}`,kap.map((x,i)=>`<div class="rang"><span class="rn">${i+1}</span><span class="rname">${esc(x.name)}</span><span class="rwert">${liter(x.l)}</span></div>`).join('')):'';
   const erster=rang[0];
@@ -597,6 +603,7 @@ function rangHtml(){
     return klapp('bingo',`${L.n}-Bingo`,`${zahl} von ${bi.length+dr.length}`,`<div class="bingo"><div class="b-tit">Biere</div>${bi.map(n=>zeile('bier',n)).join('')}<div class="b-tit">Drinks</div>${dr.map(n=>zeile('*',n)).join('')}</div>`)})();
   return `<div style="height:8px"></div>${sieger}${klapp('rang','Rangliste Getränke',erster?`${erster.name} · ${anz(erster.drinks||0)}`:'',zeilen)}${kapHtml}${bingo}${alle?klapp('alle','Alle Getränke',`${Object.keys(k).length} verschiedene`,`<div class="getraenke">${alle}</div>`):''}${(()=>{const a=ausgaben(),tot=a.reduce((x,y)=>x+y.b,0);if(!a.length)return'';
     return klapp('ausgaben','Ausgaben',`${wg()} ${geld(tot)}`,a.map(x=>`<div class="ausg"><div class="ausg-k"><span>${esc(x.name)}</span><b>${esc(wg())} ${geld(x.b)} · ${Math.round(x.b/tot*100)}%</b></div>${x.kat==='anders'?`<div class="ausg-d">${Object.entries(x.det).sort((p,q)=>q[1]-p[1]).map(([n,v])=>`${esc(n)} ${geld(v)}`).join(' · ')}</div>`:''}<div class="balken"><i style="width:${(x.b/a[0].b*100).toFixed(1)}%"></i></div></div>`).join('')+`<div class="ausg"><div class="ausg-k"><span>Ø pro Person</span><b>${esc(wg())} ${geld(personen().length?tot/personen().length:0)}</b></div></div>`)})()}
+${window.gamesRang?.()||''}
   <button class="btn" data-a="rueckblick" style="margin-top:24px">Trip-Rückblick als Bild</button>`;
 }
 
@@ -838,6 +845,7 @@ function menu(){
     <div class="reihe" style="margin-top:10px"><input class="feld" id="personneu" placeholder="Wer ist noch dabei?" autocomplete="off"><button class="rand-knopf" data-a="persondezue">Hinzufügen</button></div>
     <span class="lab">Währung des Trips</span>${wgPicker('trip',wg())}
     <span class="lab">Land (für Bier- und Drink-Vorschläge)</span>${landSelect('mland',t.land||landRaten(t.name,wg()))}
+    <button class="btn" data-a="rv-reisedaten">Reisedaten (Flug, Unterkunft)</button>
     <span class="lab">Kacheln rechts vom Bier</span><div class="kachel-wahl">${rechtsKacheln().map((v,i)=>kachelSelect(i,v)).join('')}</div>
     ${ichId()?`<button class="btn leise" data-a="nichtich">Ich bin nicht ${esc(pname(ichId()))}</button>`:''}
     <button class="btn leise" data-a="vergiss">Trip von diesem Handy entfernen</button>`:''}`);
@@ -1310,6 +1318,7 @@ document.addEventListener('click',e=>{
     case 'abrteilen':abrTeilen();break;
     case 'rueckblick':rueckblick();break;
     case 'rbteilen':rbTeilen();break;
+    default:window.reiseKlick?.(a,el);
   }
 });
 addEventListener('online',()=>S.code&&render());addEventListener('offline',()=>S.code&&render());
