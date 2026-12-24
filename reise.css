@@ -242,3 +242,16 @@ textarea.feld{resize:vertical;font-size:16px;line-height:1.4}
 .i-notruf span{display:block;margin-top:4px;font-size:13px;color:#d8d4c8}
 .i-eda{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:12px 0;border-bottom:1px solid var(--linie);text-decoration:none;color:#d8d4c8;font-size:14px}
 .i-eda b{font:600 15px var(--mono);color:var(--text);white-space:nowrap}
+
+/* Hose abe / Tschigg: alles auf einem Bildschirm, auch mit 10 Spielern; Zeilen teilen sich die Höhe */
+.g-spiel.g-hose,.g-spiel.g-tschigg{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+.g-hose>*,.g-tschigg>*{flex:none}
+.g-hose .g-regel,.g-tschigg .g-regel{margin:4px 0 6px;font-size:13px}
+.g-hose .g-ende,.g-tschigg .g-ende{margin:6px 0;padding:10px 12px}
+.g-hose .g-ende .btn,.g-tschigg .g-ende .btn{padding:11px;margin-top:8px}
+.g-hose .g-spieler,.g-tschigg .g-spieler{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+.g-hose .g-p,.g-tschigg .g-p{flex:1 1 0;min-height:30px;max-height:76px;padding:0 4px}
+.g-hose .g-p b,.g-tschigg .g-p b{font-size:clamp(17px,3.2vh,24px)}
+.g-hose .g-unten,.g-tschigg .g-unten{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.g-hose .g-unten .g-undo,.g-tschigg .g-unten .g-undo{grid-column:1/-1;margin:0;padding:14px}
+.g-hose .g-unten .btn.leise,.g-tschigg .g-unten .btn.leise{margin:0;padding:10px 6px;font-size:13px}

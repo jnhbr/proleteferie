@@ -119,7 +119,8 @@ html.fest body{position:fixed;inset:0;width:100%}
 .q-zeile{display:grid;grid-template-columns:1fr auto;column-gap:12px;width:100%;padding:5px 0;text-align:left;font:inherit;color:inherit;text-transform:uppercase}
 button.q-zeile:active{background:rgba(0,0,0,.06)}
 button.q-zeile{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:background .4s}
-button.q-zeile.halten{background:rgba(201,68,47,.14)}
+button.q-zeile.halten,button.g-zeile.halten{background:rgba(201,68,47,.14)}
+button.g-zeile{-webkit-touch-callout:none;user-select:none}
 .loesch-was{border:1px solid var(--linie);padding:14px;margin:6px 0 18px}
 .loesch-was b{display:block;font:800 24px/1 var(--kopf);text-transform:uppercase}
 .loesch-was span{display:block;margin-top:6px;font:400 14px var(--mono);color:var(--grau)}
@@ -1322,14 +1323,15 @@ function rSpeichere(){
 let halteT=null,halteEl=null,halteXY=null,halteSchluck=false;
 function halteStop(){clearTimeout(halteT);halteT=null;halteEl?.classList.remove('halten');halteEl=null}
 document.addEventListener('pointerdown',e=>{
-  const z=e.target.closest('button.q-zeile[data-a="bearbeite"]');if(!z||istZu())return;
+  const z=e.target.closest('button.q-zeile[data-a="bearbeite"],button.g-zeile[data-a="g-oeffne"]');if(!z)return;
+  const spiel=z.classList.contains('g-zeile');if(!spiel&&istZu())return;
   halteStop();halteEl=z;halteXY=[e.clientX,e.clientY];z.classList.add('halten');
-  halteT=setTimeout(()=>{const id=z.dataset.id;halteStop();halteSchluck=true;setTimeout(()=>halteSchluck=false,800);navigator.vibrate?.(15);loeschFrage(id)},550);
+  halteT=setTimeout(()=>{const id=z.dataset.id;halteStop();halteSchluck=true;setTimeout(()=>halteSchluck=false,800);navigator.vibrate?.(15);spiel?window.gSpielLoeschFrage?.(id):loeschFrage(id)},550);
 });
 document.addEventListener('pointermove',e=>{if(halteEl&&Math.hypot(e.clientX-halteXY[0],e.clientY-halteXY[1])>10)halteStop()});
 ['pointerup','pointercancel','scroll'].forEach(t=>document.addEventListener(t,halteStop,true));
-document.addEventListener('contextmenu',e=>{if(e.target.closest('button.q-zeile'))e.preventDefault()});
-document.addEventListener('click',e=>{if(halteSchluck&&e.target.closest('button.q-zeile')){e.preventDefault();e.stopImmediatePropagation();halteSchluck=false}},true);
+document.addEventListener('contextmenu',e=>{if(e.target.closest('button.q-zeile,button.g-zeile'))e.preventDefault()});
+document.addEventListener('click',e=>{if(halteSchluck&&e.target.closest('button.q-zeile,button.g-zeile')){e.preventDefault();e.stopImmediatePropagation();halteSchluck=false}},true);
 function loeschFrage(id){
   const e=S.ein.find(x=>x.id===id);if(!e)return;
   const was=e.was&&e.kat!=='anders'?esc(e.was)+' · ':'';

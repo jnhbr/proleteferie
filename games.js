@@ -112,7 +112,7 @@ RV.spiel = function () {
   return `<div class="wrap g-spiel g-${g.typ}">${rKopf(T.n, 'Games', 'games')}
     ${ende}${inhalt}
     <div class="g-unten">
-      <button class="btn" data-a="g-undo" data-id="${g.id}" ${(g.zuege || []).length ? '' : 'disabled'}>Rückgängig</button>
+      <button class="btn g-undo" data-a="g-undo" data-id="${g.id}" ${(g.zuege || []).length ? '' : 'disabled'}>Rückgängig</button>
       ${!st.fertig && (g.typ === 'molotow' || g.typ === 'schieber') ? `<button class="btn leise" data-a="g-beenden" data-id="${g.id}">Spiel jetzt beenden</button>` : ''}
       <button class="btn leise" data-a="g-einst" data-id="${g.id}">Einstellungen</button>
       <button class="btn leise warn" data-a="g-weg" data-id="${g.id}">Spiel löschen</button>
@@ -322,6 +322,16 @@ function gamesRangInhalt() {
 }
 window.gamesRang = () => { const i = gamesRangInhalt(); return i ? klapp('games', 'Games', `${(S.spiele || []).filter(g => g.status === 'fertig').length} Spiele`, i) : ''; };
 
+/* Gedrückt halten auf einem Spiel in der Liste: löschen (mit Rückgängig) */
+window.gSpielLoeschFrage = function (id) {
+  const g = spielVon(id); if (!g) return;
+  const st = zustand(g), wer = g.spieler.map(gName).join(', ');
+  sheet(`${kopfS('Spiel löschen?')}
+    <div class="loesch-was"><b>${esc(G_TYP[g.typ].n)}</b><span>${esc(wer)}${g.status === 'fertig' ? ' · zählt dann nicht mehr in der Rangliste' : ` · ${(g.zuege || []).length} Schritte gespielt`}</span></div>
+    <button class="btn warn" data-a="g-wegja" data-id="${id}">Löschen</button>
+    <button class="btn leise" data-a="zu" style="margin-top:6px">Abbrechen</button>`, { typ: 'loesch' });
+};
+
 /* ---------- Klicks ---------- */
 window.gamesKlick = function (a, el) {
   const g = el.dataset.id ? spielVon(el.dataset.id) : null;
@@ -342,6 +352,9 @@ window.gamesKlick = function (a, el) {
     case 'g-einst': if (g) { GN = { typ: g.typ, spieler: [...g.spieler], einst: JSON.parse(JSON.stringify(g.einst)), bearbeite: g.id }; gnZeichnen(); } return true;
     case 'g-einstok': { const alt = spielVon(GN.bearbeite); if (alt) { const upd = { ...alt, einst: GN.einst }; spielRef(alt.id).update({ einst: GN.einst }).then(() => zuegeSetzen(upd, alt.zuege || [])).catch(fehler); } schliesse(); return true; }
     case 'g-weg': if (g && confirm('Spiel löschen? Es zählt dann nicht mehr in der Rangliste.')) { spielRef(g.id).delete().catch(fehler); S.ansicht = 'games'; render(); } return true;
+    case 'g-wegja': { schliesse(); if (!g) return true; const { id: _, ...daten } = g, ref = spielRef(g.id);
+      ref.delete().catch(fehler);
+      toast('Spiel gelöscht', [['Rückgängig', () => { ref.set(daten).catch(fehler); toast('Wiederhergestellt'); }]]); return true; }
     case 'g-runde': if (g) rundeSheet(g); return true;
     case 'g-modus': GR.modus = el.dataset.m; grZeichnen(); return true;
     case 'g-vorg': GR.det[el.dataset.p].v++; grZeichnen(); return true;
