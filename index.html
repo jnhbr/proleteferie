@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Proleteferie</title>
-<meta name="theme-color" content="#efebe1">
+<meta name="theme-color" content="#0a0a09">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Proleteferie">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="favicon.png">
 <link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Big+Shoulders+Display:wght@700;800&family=IBM+Plex+Mono:wght@400;600&family=Caveat:wght@600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600&family=Big+Shoulders+Display:wght@700;800&family=IBM+Plex+Mono:wght@400;600&family=Caveat:wght@600&display=swap" rel="stylesheet">
 <script src="config.js"></script>
 <script src="katalog.js"></script>
 <script src="reise.js"></script>
@@ -286,7 +286,6 @@ a.btn{color:var(--text);text-decoration:none}
 .r-summe b{font:600 20px var(--mono);color:var(--gelb)}
 .r-summe em{flex:1 1 100%;font-style:normal;font-size:13px;color:var(--rot);margin-top:6px}
 </style>
-<link rel="stylesheet" href="ruhig.css">
 </head>
 <body>
 <div id="app"></div>
@@ -448,7 +447,7 @@ function tripListe(){
 function kopfHtml(){
   return `<header class="kopf${S.ansicht!=='start'?' mit-zurueck':''}">
     ${S.ansicht!=='start'?'<button class="zurueck" data-a="ansicht" data-v="start" aria-label="Zur Übersicht"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>':''}
-    <button class="trip" data-a="menu"><span class="tname">${esc(S.info.name)}</span></button>
+    <button class="trip" data-a="menu"><span class="ueber">Trip · ${esc(wg())}</span><span class="tname">${esc(S.info.name)}</span></button>
     <button class="rand-knopf" data-a="teile">Teilen</button>
   </header>
   ${!navigator.onLine?'<div class="offline">Offline · Einträge werden gespeichert und später abgeglichen</div>':S.pendSeit&&Date.now()-S.pendSeit>3000?'<div class="offline">Wird abgeglichen …</div>':''}
