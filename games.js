@@ -121,13 +121,14 @@ function hoseHtml(g, st) {
   return `<p class="r-grau g-regel">${g.einst.leben} Leben${g.einst.schwimmen ? ', der Erste ohne Leben darf schwimmen' : ''}. Antippen = Leben weg.</p>
   <div class="g-spieler">${g.spieler.map(p => { const raus = st.raus.includes(p), sw = st.schwimmt === p;
     return `<button class="g-p ${raus ? 'raus' : ''} ${sw ? 'schwimmt' : ''}" data-a="g-leben" data-id="${g.id}" data-p="${p}" ${raus || st.fertig ? 'disabled' : ''}>
-      <b>${esc(gName(p))}</b>${raus ? '<span class="g-tag">raus</span>' : sw ? '<span class="g-tag gelb">schwimmt</span>' : pips(Math.max(0, st.leben[p]), g.einst.leben)}</button>`; }).join('')}</div>`;
+      <b>${esc(gName(p))}</b>${raus ? '<span class="g-tag rot">verloren</span>' : sw ? '<span class="g-tag gelb">schwimmt</span>' : pips(Math.max(0, st.leben[p]), g.einst.leben)}</button>`; }).join('')}</div>`;
 }
 function tschiggHtml(g, st) {
   const ohne = g.einst.striche <= 1;
   return `<p class="r-grau g-regel">${g.einst.leben} Leben${ohne ? ', ohne Striche: wer zuerst keine Leben hat, verliert' : `, bei ${g.einst.striche} Strichen verloren`}. Runde ${st.runde}.</p>
-  <div class="g-spieler">${g.spieler.map(p => `<button class="g-p" data-a="g-leben" data-id="${g.id}" data-p="${p}" ${st.fertig ? 'disabled' : ''}>
-    <b>${esc(gName(p))}</b>${!ohne ? `<span class="g-striche">${'|'.repeat(st.striche[p])}</span>` : ''}${pips(Math.max(0, st.leben[p]), g.einst.leben)}</button>`).join('')}</div>`;
+  <div class="g-spieler">${g.spieler.map(p => { const raus = st.verlierer.includes(p);
+    return `<button class="g-p ${raus ? 'raus' : ''}" data-a="g-leben" data-id="${g.id}" data-p="${p}" ${st.fertig ? 'disabled' : ''}>
+    <b>${esc(gName(p))}</b>${!ohne ? `<span class="g-striche">${'|'.repeat(st.striche[p])}</span>` : ''}${raus ? '<span class="g-tag rot">verloren</span>' : pips(Math.max(0, st.leben[p]), g.einst.leben)}</button>`; }).join('')}</div>`;
 }
 function molotowHtml(g, st) {
   const ziel = g.einst.ziel, max = Math.max(...Object.values(st.tot)), min = Math.min(...Object.values(st.tot));
