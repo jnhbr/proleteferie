@@ -54,3 +54,10 @@ Live: https://jnhbr.github.io/proleteferie/ · Repo: `jnhbr/proleteferie` (GitHu
 - Fehlt ein Kachelbild, zeigt die Kachel nur den Namen.
 - Lokal testen: `python3 -m http.server 8791`
 - Worker `worker/` (Cloudflare, gratis): `rechnung.js` hält den Gemini-Schlüssel (Secret `GEMINI_KEY`, nie im Repo), erlaubt nur jnhbr.github.io + localhost:8791. Adresse `https://proleteferie-rechnung.jnhbr97.workers.dev` (Cloudflare-Konto jnhbr97, gleiches Konto wie `rezepte-ki`). Modell in `wrangler.toml` (`MODELL`, seit 23.12.2026 `gemini-3.5-flash-lite`; `gemini-2.5-flash` gibt es für neue Schlüssel nicht mehr), bei Überlastung (503) bis zu 4 Versuche. Gemini-Schlüssel aus AI Studio im Projekt **meine-r** (Kostenlose Stufe; für ein neues Projekt ist das Kontingent voll). Wrangler liegt lokal in `worker/node_modules` als **Version 3** (Wrangler 4 braucht Node ≥ 22, Mac hat Node 20): Deploy `cd worker && ./node_modules/.bin/wrangler deploy`, Schlüssel `./node_modules/.bin/wrangler secret put GEMINI_KEY`. Test von der Kommandozeile braucht eine Browser-User-Agent, sonst blockt Cloudflare (Fehler 1010). Google darf Eingaben der Gratisstufe auswerten.
+
+## Bildnachweis Startseite (Wikimedia Commons)
+
+- `img/flug.jpg`: «HB-JCC Swiss A220 EGCC», CC BY 4.0
+- `img/auschwitz.jpg`: «Auschwitz - The Gate of Death» (Flickr 10900546855), CC BY 2.0
+- `img/jass.jpg`: «Deutschweizer Jasskarten gefächert», CC BY-SA 4.0
+- `img/geld.jpg`: «Makro (monety)», CC0, und «Swiss Franc Currency - Switzerland Money», CC BY 2.0

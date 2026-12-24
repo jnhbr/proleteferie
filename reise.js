@@ -86,12 +86,12 @@ RV.start = function () {
   return `<div class="wrap uebersicht ${istZu() ? 'zu' : ''}">${kopfHtml()}
   <div class="r-gitter">
     ${kach('bar', 'Finanzen', `${esc(wg())} ${geld(fin.total)} total${fin.s ? ' · ' + esc(fin.s) : ''}`, '<img src="img/bier.jpg" alt="">', 'gross bild')}
-    ${kach('flug', st ? `${esc(st.x.von)} <i>→</i> ${esc(st.x.nach)}` : 'Flug', st ? `<b>${esc(st.txt)}</b>` : 'Noch keine Flugdaten', '', 'typo' + (st?.offen ? ' heiss' : ''))}
+    ${kach('flug', st ? `${esc(st.x.von)} <i>→</i> ${esc(st.x.nach)}` : 'Flug', st ? `<b>${esc(st.txt)}</b>` : 'Noch keine Flugdaten', '<img src="img/flug.jpg" alt="">', 'bild flugbild' + (st?.offen ? ' heiss' : ''))}
     ${kach('unterkunft', 'Unterkunft', u ? esc(u.kurz || u.name || '') : 'Noch leer', u?.fotos?.[0] ? `<img src="${esc(u.fotos[0])}" alt="" referrerpolicy="no-referrer">` : '', u?.fotos?.[0] ? 'bild' : 'typo')}
-    ${kach('akt', 'Aktivitäten', naechste ? `${esc(datumKurz(new Date(naechste.wann)))} ${esc(naechste.titel)}` : akt.length ? `${akt.length} eingetragen` : 'Noch nichts geplant', '', 'typo')}
+    ${kach('akt', 'Aktivitäten', naechste ? `${esc(datumKurz(new Date(naechste.wann)))} ${esc(naechste.titel)}` : akt.length ? `${akt.length} eingetragen` : 'Noch nichts geplant', '<img src="img/auschwitz.jpg" alt="">', 'bild')}
     ${kach('woist', 'Wo ist', teilen ? `${teilen} teilen ihren Standort` : (S.info.treffpunkt ? 'Treffpunkt gesetzt' : 'Karte & Treffpunkt'), kart ? `<img class="r-karte" src="${kart}" alt="">` : '', kart ? 'bild karte' : 'typo')}
-    ${kach('games', 'Games', offenS.length ? `<b>${offenS.length} läuft</b>` : 'Hose abe · Tschigg · Jass', '<span class="r-farben">♠ ♥ ♣ ♦</span>', 'typo' + (stadt && STADT[stadt] ? '' : ' breit'))}
-    ${stadt && STADT[stadt] ? kach('infos', esc(STADT[stadt].titel), esc(STADT[stadt].kurz), '<span class="r-farben">PL</span>', 'typo') : ''}
+    ${kach('games', 'Games', offenS.length ? `<b>${offenS.length} läuft</b>` : 'Hose abe · Tschigg · Jass', '<img src="img/jass.jpg" alt="">', 'bild' + (stadt && STADT[stadt] ? '' : ' breit'))}
+    ${stadt && STADT[stadt] ? kach('infos', esc(STADT[stadt].titel), esc(STADT[stadt].kurz), '<img src="img/geld.jpg" alt="">', 'bild') : ''}
   </div></div>`;
 };
 
@@ -131,18 +131,20 @@ RV.unterkunft = function () {
   if (!u) return `<div class="wrap">${rKopf('Unterkunft')}<p class="text r-leer">Noch keine Unterkunft. Im Trip-Menü unter «Reisedaten» eintragen.</p></div>`;
   const fotos = (u.fotos || []).map(f => `<img src="${esc(f)}" alt="" loading="lazy" referrerpolicy="no-referrer">`).join('');
   const maps = u.lat ? `https://www.google.com/maps/search/?api=1&query=${u.lat},${u.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(u.adresse || '')}`;
-  const li = (t, a) => a?.length ? `<div class="abschnitt">${t}</div><ul class="r-liste">${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+  const li = a => `<ul class="r-liste">${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  const buchung = [u.code ? `<p class="r-zeile2">Bestätigungscode <b>${esc(u.code)}</b></p>` : '', u.gebuchtVon ? `<p class="r-zeile2">Gebucht von <b>${esc(u.gebuchtVon)}</b></p>` : '',
+    u.link ? `<a class="btn" href="${esc(u.link)}" target="_blank" rel="noopener">Inserat ansehen</a>` : ''].join('');
   return `<div class="wrap">${rKopf(u.typ || 'Unterkunft')}
     ${fotos ? `<div class="r-fotos">${fotos}</div>` : ''}
-    <h2 class="r-titel">${esc(u.name || '')}</h2>
-    ${u.host ? `<p class="r-grau">Gastgeber: ${esc(u.host)}</p>` : ''}
+    <h2 class="r-titel">${esc(u.titel || u.name || '')}</h2>
     <div class="r-zeiten"><div><span>Check-in</span><b>${esc(u.checkin || '–')}</b></div><div><span>Check-out</span><b>${esc(u.checkout || '–')}</b></div></div>
-    <div class="abschnitt">Adresse</div>
-    <p class="r-adresse">${esc(u.adresse || '')}</p>
-    <div class="reihe"><a class="btn" href="${maps}" target="_blank" rel="noopener">Karte öffnen</a><button class="btn" data-a="rv-kopiere" data-t="${esc(u.adresse || '')}">Kopieren</button></div>
-    ${li('Das Wichtigste', u.infos)}${li('Zimmer', u.zimmer)}${li('Hausregeln', u.regeln)}
-    ${u.code ? `<p class="r-grau r-code">Bestätigungscode <b>${esc(u.code)}</b>${u.gebuchtVon ? ' · gebucht von ' + esc(u.gebuchtVon) : ''}</p>` : ''}
-    ${u.link ? `<a class="btn" href="${esc(u.link)}" target="_blank" rel="noopener">Inserat ansehen</a>` : ''}
+    <div class="r-adr"><button data-a="rv-kopiere" data-t="${esc(u.adresse || '')}">${String(u.adresse || '').split(/,\s*/).map(esc).join('<br>')}</button><a class="rand-knopf" href="${maps}" target="_blank" rel="noopener">Karte</a></div>
+    <div class="r-klappen">
+      ${u.infos?.length ? klapp('u-wichtig', 'Das Wichtigste', `${u.infos.length} Punkte`, li(u.infos)) : ''}
+      ${u.zimmer?.length ? klapp('u-zimmer', 'Zimmer', u.zimmer[0], li(u.zimmer)) : ''}
+      ${u.regeln?.length ? klapp('u-regeln', 'Hausregeln', u.regeln[0], li(u.regeln)) : ''}
+      ${buchung ? klapp('u-buchung', 'Buchung', u.code || '', buchung) : ''}
+    </div>
   </div>`;
 };
 
@@ -350,18 +352,20 @@ RV.infos = function () {
   if (!s) return `<div class="wrap">${rKopf('Infos')}<p class="text r-leer">Für diese Stadt gibt es noch keine Infos.</p></div>`;
   if (!ZL.kurs && !ZL.holt) { ZL.holt = true; holeWk('CHF', s.wg).then(r => { ZL.kurs = r; ZL.holt = false; if (S.ansicht === 'infos') render(); }); }
   const li = a => `<ul class="r-liste">${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  const nr = s.notruf.slice(0, 3), eda = s.notruf[3], kurzT = t => t.replace(/\s*\(.*\)/, '');
   return `<div class="wrap">${rKopf(s.titel)}
-    <div class="abschnitt">Notfall</div>
-    ${s.notruf.map(([n, t]) => `<a class="r-notruf" href="tel:${n.replace(/\s/g, '')}"><b>${esc(n)}</b><span>${esc(t)}</span></a>`).join('')}
+    <div class="i-notruf">${nr.map(([n, t]) => `<a href="tel:${n.replace(/\s/g, '')}"><b>${esc(n)}</b><span>${esc(kurzT(t))}</span></a>`).join('')}</div>
+    ${eda ? `<a class="i-eda" href="tel:${eda[0].replace(/\s/g, '')}"><span>Helpline EDA (Schweiz)</span><b>${esc(eda[0])}</b></a>` : ''}
     <div class="abschnitt">Złoty-Rechner${ZL.kurs ? ` · 1 CHF = ${ZL.kurs.r.toLocaleString('de-CH', { maximumFractionDigits: 3 })} zł` : ''}</div>
     <div class="r-rechner"><label><span>zł</span><input class="feld" id="zl-pln" inputmode="decimal" placeholder="100"></label><label><span>CHF</span><input class="feld" id="zl-chf" inputmode="decimal" placeholder="${ZL.kurs ? geld(100 / ZL.kurs.r) : ''}"></label></div>
     ${!ZL.kurs ? '<p class="r-grau">Kurs wird geladen … (braucht Netz)</p>' : ''}
-    <div class="abschnitt">Geld</div>${li(s.geld)}
-    <div class="abschnitt">Polnisch für die Bar</div>
-    <div class="r-saetze">${s.saetze.map(([p, a, d]) => `<div><b>${esc(p)}</b><span>[${esc(a)}]</span><em>${esc(d)}</em></div>`).join('')}</div>
-    <div class="abschnitt">Unterwegs</div>${li(s.unterwegs)}
-    <div class="abschnitt">Gut zu wissen</div>${li(s.regeln)}
-    ${s.tipps.map(([t, a]) => `<div class="abschnitt">${esc(t)}</div>${li(a)}`).join('')}
+    <div class="r-klappen">
+      ${klapp('i-polnisch', 'Polnisch', `${s.saetze.length} Sätze`, `<div class="r-saetze">${s.saetze.map(([p, a, d]) => `<div><b>${esc(p)}</b><span>[${esc(a)}]</span><em>${esc(d)}</em></div>`).join('')}</div>`)}
+      ${klapp('i-geld', 'Geld', 'In Złoty zahlen', li(s.geld))}
+      ${klapp('i-regeln', 'Gut zu wissen', 'Kein Alkohol draussen', li(s.regeln))}
+      ${klapp('i-unterwegs', 'Unterwegs', 'Bolt, zu Fuss', li(s.unterwegs))}
+      ${s.tipps.map(([t, a]) => klapp('i-' + t.toLowerCase(), t, `${a.length} Tipps`, li(a))).join('')}
+    </div>
   </div>`;
 };
 document.addEventListener('input', e => {

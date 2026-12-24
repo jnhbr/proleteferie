@@ -23,7 +23,10 @@
 .r-kachel.bild{border:0;background:#000}
 .r-kachel>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .15s}
 .r-kachel:active>img{transform:scale(.97)}
-.r-kachel.bild::after{content:'';position:absolute;left:0;right:0;bottom:0;height:62%;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.86));pointer-events:none}
+.r-kachel.bild::after{content:'';position:absolute;inset:0;background:linear-gradient(rgba(0,0,0,.05) 20%,rgba(0,0,0,.55) 55%,rgba(0,0,0,.92));pointer-events:none}
+.r-kachel.bild .kn,.r-kachel.bild .r-sub{text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 12px rgba(0,0,0,.6)}
+.r-kachel.bild .r-sub{color:#f2efe6}
+
 .r-kachel.gross>img{object-position:center 35%}
 .r-kachel.karte>img{filter:invert(1) hue-rotate(180deg) grayscale(.4) brightness(.8) contrast(.95)}
 .r-kachel .kn{position:relative;z-index:1;font:800 30px/.92 var(--kopf);text-transform:uppercase}
@@ -224,3 +227,18 @@ textarea.feld{resize:vertical;font-size:16px;line-height:1.4}
   .r-kachel{min-height:124px}.r-kachel.gross{min-height:160px}.r-kachel .kn{font-size:26px}.r-kachel.gross .kn{font-size:36px}
   .g-p b{font-size:26px}
 }
+
+/* Airbnb / Infos: Eckdaten oben, Rest in Abschnitten wie in der Rangliste */
+.r-adr{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;padding:12px 0;border-top:1px solid var(--linie);border-bottom:1px solid var(--linie)}
+.r-adr button{text-align:left;font-size:15px;line-height:1.4;color:var(--text)}
+.r-klappen{margin-top:6px}
+.r-klappen .klapp summary{padding:16px 0}
+.r-klappen .k-titel{font-size:24px}
+.r-zeile2{font-size:15px;color:#d8d4c8;padding:4px 0}
+.r-zeile2 b{color:var(--gelb);font-family:var(--mono);font-weight:600}
+.i-notruf{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;margin-top:14px}
+.i-notruf a{display:block;padding:12px;border:1px solid var(--linie);background:#141412;text-decoration:none;color:var(--text)}
+.i-notruf b{display:block;font:800 38px/1 var(--kopf);color:var(--gelb)}
+.i-notruf span{display:block;margin-top:4px;font-size:13px;color:#d8d4c8}
+.i-eda{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:12px 0;border-bottom:1px solid var(--linie);text-decoration:none;color:#d8d4c8;font-size:14px}
+.i-eda b{font:600 15px var(--mono);color:var(--text);white-space:nowrap}
