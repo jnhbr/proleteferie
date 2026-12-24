@@ -1328,7 +1328,11 @@ document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const id=e.tar
 /* ---------- Start ---------- */
 let startVersuch=0,startLaeuft=false,startTimer;
 (async()=>{
-  if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+  // Neue Version: beim Zurückholen der App nachsehen, dann einmal neu laden (nicht mitten in einem Fenster)
+  if('serviceWorker'in navigator&&location.protocol==='https:'){const hatte=!!navigator.serviceWorker.controller;let neu=false;
+    navigator.serviceWorker.register('sw.js').then(reg=>document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update().catch(()=>{})})).catch(()=>{});
+    navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!hatte)return;neu=true;if(!S.sheet)location.reload()});
+    document.addEventListener('visibilitychange',()=>{if(neu&&!document.hidden&&!S.sheet)location.reload()})}
   const q=new URLSearchParams(location.search),t=normCode(q.get('t'));
   if(gueltig(t)){merkTrip(t);ls.set('pf_aktiv',t);history.replaceState(null,'',location.pathname)}
   render();
