@@ -1,7 +1,6 @@
 /* Reise-Kacheln und Games – gleiche Sprache wie die Bar: schwarz, MST-Gelb, schmale Versalien */
-.nav-heim{display:flex;align-items:center;justify-content:center}
-.nav-heim svg{width:20px;height:20px;fill:none;stroke:var(--grau);stroke-width:1.7}
-.nav-heim:active svg{stroke:var(--gelb)}
+.kopf.mit-zurueck .trip{flex:1}
+.kopf.mit-zurueck .zurueck{align-self:center}
 
 /* Kopf mit Zurück */
 .kopf.r-kopf{justify-content:flex-start;align-items:center;gap:6px}

@@ -104,7 +104,7 @@ html.fest body{position:fixed;inset:0;width:100%}
 
 /* Navigation */
 .nav{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--grund);border-top:1px solid var(--linie);padding-bottom:env(safe-area-inset-bottom)}
-.nav div{max-width:520px;margin:0 auto;display:grid;grid-template-columns:48px repeat(4,1fr)}
+.nav div{max-width:520px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr)}
 .nav button{position:relative;padding:18px 2px 16px;font:600 12px/1 var(--fliess);letter-spacing:.1em;text-transform:uppercase;color:var(--grau)}
 .nav button.an{color:var(--text)}
 .nav button.an::before{content:'';position:absolute;top:-1px;left:22%;right:22%;height:2px;background:var(--gelb)}
@@ -445,7 +445,8 @@ function tripListe(){
   return trips().map(t=>`<button class="liste-trip ${t.code===S.code?'aktiv':''}" data-a="wechsle" data-code="${t.code}"><b>${esc(t.name)}</b><span>${t.status==='zu'?'abgeschlossen · ':''}${zeigCode(t.code)}</span></button>`).join('');
 }
 function kopfHtml(){
-  return `<header class="kopf">
+  return `<header class="kopf${S.ansicht!=='start'?' mit-zurueck':''}">
+    ${S.ansicht!=='start'?'<button class="zurueck" data-a="ansicht" data-v="start" aria-label="Zur Übersicht"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>':''}
     <button class="trip" data-a="menu"><span class="ueber">Trip · ${esc(wg())}</span><span class="tname">${esc(S.info.name)}</span></button>
     <button class="rand-knopf" data-a="teile">Teilen</button>
   </header>
@@ -454,7 +455,7 @@ function kopfHtml(){
 }
 function navHtml(){
   const b=[['bar','Bar'],['verlauf','Verlauf'],['abr','Abrechnung'],['rang','Rangliste']];
-  return `<nav class="nav"><div><button data-a="ansicht" data-v="start" class="nav-heim" aria-label="Übersicht"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/></svg></button>${b.map(([k,t])=>`<button data-a="ansicht" data-v="${k}" class="${S.ansicht===k?'an':''}">${t}</button>`).join('')}</div></nav>`;
+  return `<nav class="nav"><div>${b.map(([k,t])=>`<button data-a="ansicht" data-v="${k}" class="${S.ansicht===k?'an':''}">${t}</button>`).join('')}</div></nav>`;
 }
 // Die drei Kacheln rechts vom Bier: pro Trip wählbar (Standard Gin/Espresso/Aperol, sonst «a:Wodka» aus dem Katalog)
 const STD_RECHTS=['gin','espresso','aperol'];
