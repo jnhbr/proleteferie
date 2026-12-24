@@ -65,3 +65,12 @@ Live: https://jnhbr.github.io/proleteferie/ · Repo: `jnhbr/proleteferie` (GitHu
 ## Rechnung: wer hatte welches Getränk
 
 Bei Getränken auf einer fotografierten Rechnung wird pro Person gezählt (Name pro Glas antippen). Das Geld folgt den Gläsern (`anteile`). Nicht verteilte Getränke werden mit `offen: true` (und Zwischenstand `trinker`) gespeichert: Geld gleich auf alle am Tisch, in der Statistik zählen sie für niemanden. Nachtragen über das Band «Getränke ohne Person» in der Bar oder die rote Zeile im Verlauf.
+
+## Sicherung (seit 24.12.2026)
+
+Der Worker (`worker/rechnung.js`) sichert stündlich (Minute 7, UTC) jeden Trip, der einmal in der App geöffnet wurde (`/merke`), aus Firestore in Cloudflare KV «BACKUP»: `b:CODE:Zeit` 8 Tage, `neu:CODE` = neuester Stand ohne Ablauf. Unveränderte Trips werden nicht neu geschrieben. Ansehen und zurückspielen mit `node worker/sicherung.mjs` (Hilfe ohne Angabe): `liste CODE`, `zeige CODE`, `jetzt`, `zurueck CODE ZEIT [--wirklich] [--genau]`. Vor jedem Zurückspielen wird der jetzige Stand gesichert. Der Schlüssel für `/sichern` liegt nur lokal in `worker/.sicherung-schluessel` (gitignored) und als Worker-Secret.
+
+## Games
+- Gedrückt halten auf einem Spiel in der Liste: löschen (mit Rückgängig).
+- Hose abe / Tschigg passen mit 10 Spielern ohne Scrollen auf den Bildschirm.
+- Molotow: leeres Feld = 0 Punkte. Quer gedreht: grosse Tabelle links (Namen und Total bleiben stehen), Knöpfe rechts.

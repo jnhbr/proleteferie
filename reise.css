@@ -255,3 +255,27 @@ textarea.feld{resize:vertical;font-size:16px;line-height:1.4}
 .g-hose .g-unten,.g-tschigg .g-unten{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
 .g-hose .g-unten .g-undo,.g-tschigg .g-unten .g-undo{grid-column:1/-1;margin:0;padding:14px}
 .g-hose .g-unten .btn.leise,.g-tschigg .g-unten .btn.leise{margin:0;padding:10px 6px;font-size:13px}
+
+/* Molotow quer: links die Tabelle über die ganze Höhe (Kopfzeile und Total bleiben stehen), rechts die Knöpfe */
+@media (orientation:landscape) and (max-height:560px){
+  .g-spiel.g-molotow{max-width:none;height:100vh;height:100dvh;overflow:hidden;display:grid;grid-template-columns:1fr 190px;grid-template-rows:auto auto auto 1fr;column-gap:16px;
+    padding:calc(env(safe-area-inset-top) + 4px) max(16px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+  .g-molotow>.kopf{grid-column:1;grid-row:1;padding:4px 0 6px}
+  .g-molotow>.kopf .tname{font-size:26px}
+  .g-molotow>.g-regel{display:none}
+  .g-molotow>.g-tabelle{grid-column:1;grid-row:2/span 3;min-height:0;overflow:auto;margin:0}
+  .g-molotow>.btn.gelb{grid-column:2;grid-row:1;margin:6px 0 0;padding:14px 8px;font-size:19px}
+  .g-molotow>.g-ende{grid-column:2;grid-row:2;margin:8px 0 0;padding:10px}
+  .g-molotow>.g-ende b{font-size:18px}
+  .g-molotow>.g-unten{grid-column:2;grid-row:3;margin:0;display:flex;flex-direction:column;gap:6px}
+  .g-molotow>.g-unten .btn{margin:0;padding:11px 6px}
+  .g-molotow>.g-unten .g-undo{margin-top:8px;font-size:18px}
+  .g-molotow>.g-unten .btn.leise{font-size:13px}
+  .g-molotow .g-th{position:sticky;top:0;z-index:1;background:var(--grund);padding:8px 0}
+  .g-molotow .g-th span{font-size:22px}
+  .g-molotow .g-tr span{font-size:20px}
+  .g-molotow .g-tot{position:sticky;bottom:22px;background:var(--grund);border-top:1px solid var(--grau)}
+  .g-molotow .g-tot span{font-size:38px}
+  .g-molotow .g-rest{position:sticky;bottom:0;background:var(--grund);padding:4px 0 2px}
+  .g-molotow .g-rest span{font-size:12px}
+}

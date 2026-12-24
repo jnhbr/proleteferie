@@ -50,12 +50,71 @@ function cors(origin) {
 const antwort = (daten, status, origin) =>
   new Response(JSON.stringify(daten), { status, headers: { 'Content-Type': 'application/json', ...cors(origin) } });
 
+/* ---------- Sicherung: stündlich jeden geöffneten Trip aus Firestore in Cloudflare KV ----------
+   KV-Schlüssel: trips = Liste der Codes · b:CODE:ISO-Zeit = Stand (8 Tage) · neu:CODE = neuester Stand (ohne Ablauf) · h:CODE = Prüfsumme */
+const SAMMLUNGEN = ['info', 'eintraege', 'zahlungen', 'aktivitaeten', 'tickets', 'spiele'];
+const fsBasis = env => `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJEKT}/databases/(default)/documents/proleteferie`;
+async function fsListe(env, code, col) {
+  const docs = []; let seite = '';
+  do {
+    const r = await fetch(`${fsBasis(env)}/${code}/${col}?pageSize=300&key=${env.FIREBASE_KEY}${seite ? '&pageToken=' + encodeURIComponent(seite) : ''}`);
+    if (!r.ok) throw new Error(`${col}: ${r.status}`);
+    const j = await r.json(); docs.push(...(j.documents || [])); seite = j.nextPageToken || '';
+  } while (seite);
+  return docs;
+}
+// Firestore liefert Map-Felder in wechselnder Reihenfolge: für den Vergleich Schlüssel sortieren, Zeitstempel weglassen
+const sortiert = v => Array.isArray(v) ? v.map(sortiert) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sortiert(v[k])])) : v;
+const vergleichbar = daten => JSON.stringify(sortiert(Object.fromEntries(Object.entries(daten).map(([c, docs]) => [c, docs.map(d => ({ n: d.name, f: d.fields })).sort((x, y) => x.n < y.n ? -1 : 1)]))));
+async function pruefsumme(text) {
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function sichereTrip(env, code) {
+  const daten = {};
+  for (const c of SAMMLUNGEN) daten[c] = await fsListe(env, code, c);
+  if (!daten.info.length) return 'leer';
+  const h = await pruefsumme(vergleichbar(daten));
+  if (await env.BACKUP.get('h:' + code) === h) return 'unverändert';
+  const zeit = new Date().toISOString().slice(0, 16), stand = JSON.stringify({ code, zeit, daten });
+  await env.BACKUP.put(`b:${code}:${zeit}`, stand, { expirationTtl: 8 * 24 * 3600 });
+  await env.BACKUP.put('neu:' + code, stand);
+  await env.BACKUP.put('h:' + code, h);
+  return 'gesichert ' + Object.entries(daten).map(([k, v]) => k + ' ' + v.length).join(', ');
+}
+async function sichereAlle(env) {
+  const codes = JSON.parse(await env.BACKUP.get('trips') || '[]'), log = {};
+  for (const c of codes) { try { log[c] = await sichereTrip(env, c); } catch (e) { log[c] = 'Fehler ' + e.message; } }
+  await env.BACKUP.put('letzter-lauf', JSON.stringify({ zeit: new Date().toISOString(), log }));
+  return log;
+}
+// Die App meldet jeden geöffneten Trip; aufgenommen wird nur, was es in Firestore wirklich gibt
+async function merke(env, code) {
+  if (!/^[A-Z0-9]{6}$/.test(code || '')) return false;
+  const codes = JSON.parse(await env.BACKUP.get('trips') || '[]');
+  if (codes.includes(code)) return true;
+  const r = await fetch(`${fsBasis(env)}/${code}/info/trip?key=${env.FIREBASE_KEY}`);
+  if (!r.ok) return false;
+  codes.push(code); await env.BACKUP.put('trips', JSON.stringify(codes));
+  return true;
+}
+
 export default {
+  async scheduled(ev, env, ctx) { ctx.waitUntil(sichereAlle(env)); },
   async fetch(req, env) {
     const origin = req.headers.get('Origin') || '';
+    // Von Hand sichern (Wiederherstellen-Skript): nur mit dem geheimen Schlüssel
+    if (new URL(req.url).pathname === '/sichern' && req.method === 'POST') {
+      if (!env.SICHERUNG_SCHLUESSEL || req.headers.get('X-Schluessel') !== env.SICHERUNG_SCHLUESSEL) return new Response('Nein', { status: 403 });
+      return new Response(JSON.stringify(await sichereAlle(env)), { headers: { 'Content-Type': 'application/json' } });
+    }
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
     if (req.method !== 'POST') return antwort({ fehler: 'Nur POST' }, 405, origin);
     if (!ERLAUBT.includes(origin)) return antwort({ fehler: 'Nicht erlaubt' }, 403, origin);
+    if (new URL(req.url).pathname === '/merke') {
+      let t; try { ({ t } = await req.json()); } catch { return antwort({ fehler: 'Ungültige Anfrage' }, 400, origin); }
+      return antwort({ ok: await merke(env, t) }, 200, origin);
+    }
     if (!env.GEMINI_KEY) return antwort({ fehler: 'Schlüssel fehlt im Worker' }, 500, origin);
 
     let bild, typ;

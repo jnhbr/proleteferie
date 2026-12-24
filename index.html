@@ -120,7 +120,7 @@ html.fest body{position:fixed;inset:0;width:100%}
 button.q-zeile:active{background:rgba(0,0,0,.06)}
 button.q-zeile{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:background .4s}
 button.q-zeile.halten,button.g-zeile.halten{background:rgba(201,68,47,.14)}
-button.g-zeile{-webkit-touch-callout:none;user-select:none}
+button.g-zeile,button.g-zeile *,button.q-zeile,button.q-zeile *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .loesch-was{border:1px solid var(--linie);padding:14px;margin:6px 0 18px}
 .loesch-was b{display:block;font:800 24px/1 var(--kopf);text-transform:uppercase}
 .loesch-was span{display:block;margin-top:6px;font:400 14px var(--mono);color:var(--grau)}
@@ -369,6 +369,8 @@ function oeffne(code){
   if(code)ls.set('pf_aktiv',code);else ls.del('pf_aktiv');
   render();
   if(!code||!fb.db)return;
+  // Trip für die stündliche Sicherung anmelden (Worker merkt ihn sich einmal)
+  if(window.RECHNUNG_URL&&navigator.onLine)fetch(window.RECHNUNG_URL+'/merke',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:code})}).catch(()=>{});
   fb.unsub.push(fb.db.doc(`${pfad(code)}/info/trip`).onSnapshot(d=>{
     if(!d.exists){if(!d.metadata.fromCache){toast('Diesen Trip gibt es nicht mehr');vergissTrip(code);oeffne(null)}return}
     S.info=d.data();merkTrip(code,S.info.name,S.info.status);render();
@@ -1331,6 +1333,7 @@ document.addEventListener('pointerdown',e=>{
 document.addEventListener('pointermove',e=>{if(halteEl&&Math.hypot(e.clientX-halteXY[0],e.clientY-halteXY[1])>10)halteStop()});
 ['pointerup','pointercancel','scroll'].forEach(t=>document.addEventListener(t,halteStop,true));
 document.addEventListener('contextmenu',e=>{if(e.target.closest('button.q-zeile,button.g-zeile'))e.preventDefault()});
+document.addEventListener('selectstart',e=>{if(e.target.closest?.('button.q-zeile,button.g-zeile')||e.target.parentElement?.closest('button.q-zeile,button.g-zeile'))e.preventDefault()});
 document.addEventListener('click',e=>{if(halteSchluck&&e.target.closest('button.q-zeile,button.g-zeile')){e.preventDefault();e.stopImmediatePropagation();halteSchluck=false}},true);
 function loeschFrage(id){
   const e=S.ein.find(x=>x.id===id);if(!e)return;

@@ -133,8 +133,10 @@ function tschiggHtml(g, st) {
     <b>${esc(gName(p))}</b>${!ohne ? `<span class="g-striche">${'|'.repeat(st.striche[p])}</span>` : ''}${raus ? '<span class="g-tag rot">verloren</span>' : pips(Math.max(0, st.leben[p]), g.einst.leben)}</button>`; }).join('')}</div>`;
 }
 function molotowHtml(g, st) {
+  // Quer scrollt die Tabelle für sich: neueste Runden zeigen
+  setTimeout(() => { const t = document.querySelector('.g-molotow>.g-tabelle'); if (t && t.scrollHeight > t.clientHeight) t.scrollTop = t.scrollHeight; }, 0);
   const ziel = g.einst.ziel, max = Math.max(...Object.values(st.tot)), min = Math.min(...Object.values(st.tot));
-  return `<p class="r-grau g-regel">Punkte durch 10. Wer zuerst ${ziel} hat, verliert. Wenig ist gut.</p>
+  return `<p class="r-grau g-regel">Punkte durch 10. Wer zuerst ${ziel} hat, verliert. Wenig ist gut. Handy quer drehen = grosse Tabelle.</p>
   <div class="g-tabelle" style="--n:${g.spieler.length}">
     <div class="g-th"><span>#</span>${g.spieler.map(p => `<span>${esc(gName(p))}</span>`).join('')}</div>
     ${st.runden.map((r, i) => `<div class="g-tr"><span>${i + 1}</span>${g.spieler.map(p => `<span>${r[p] ?? ''}</span>`).join('')}</div>`).join('')}
@@ -227,13 +229,10 @@ function rundeSheet(g) {
   grZeichnen();
 }
 function molotowRechne() {
-  const g = GR.g, voll = GR.modus === 'genau' ? 157 : 16, leer = g.spieler.filter(p => GR.det[p].k === '');
-  // «Schon durch 10»: grössere Zahlen als 16 sind doch genaue Punkte
-  const wert = p => { const v = zahl(GR.det[p].k); return GR.modus === 'zehner' && v > 16 ? zehner(v) : v; };
-  let auto = null;
-  if (leer.length === 1) { const sum = g.spieler.filter(p => p !== leer[0]).reduce((a, p) => a + wert(p), 0); auto = { p: leer[0], v: Math.max(0, voll - sum) }; }
-  const k = p => { const roh = auto && auto.p === p ? auto.v : wert(p); return GR.modus === 'genau' ? zehner(roh) : roh; };
-  return { auto, k };
+  // Leeres Feld = 0 Punkte. «Schon durch 10»: grössere Zahlen als 16 sind doch genaue Punkte
+  const wert = p => { const t = GR.det[p].k; if (t === '') return 0; const v = zahl(t); return GR.modus === 'zehner' && v > 16 ? zehner(v) : v; };
+  const k = p => GR.modus === 'genau' ? zehner(wert(p)) : wert(p);
+  return { auto: null, k };
 }
 function grZeichnen() {
   const g = GR.g, box = S.sheet && S.sheet.dataset.typ === 'grunde' ? S.sheet.querySelector('.sheet') : sheet('', { typ: 'grunde' });
@@ -242,11 +241,11 @@ function grZeichnen() {
     const { auto, k } = molotowRechne(), wz = w => GR.modus === 'zehner' ? w / 10 : w;
     box.innerHTML = `${kopfS('Runde ' + (molotowZustand(g).runden.length + 1))}
       <div class="seg"><button class="${GR.modus === 'genau' ? 'an' : ''}" data-a="g-modus" data-m="genau">Genaue Punkte</button><button class="${GR.modus === 'zehner' ? 'an' : ''}" data-a="g-modus" data-m="zehner">Schon durch 10</button></div>
-      <p class="hinweis">${GR.modus === 'genau' ? 'Z. B. 43 → 4. Fehlt nur noch einer, rechnet die App ihn aus (157 total).' : 'Z. B. 4 für 43 Punkte. Weis auch in Zehnern (Stöck = 2). Fehlt nur noch einer, rechnet die App ihn aus (16 total).'}</p>
+      <p class="hinweis">${GR.modus === 'genau' ? 'Z. B. 43 → 4. Leer = 0 Punkte.' : 'Z. B. 4 für 43 Punkte. Weis auch in Zehnern (Stöck = 2). Leer = 0 Punkte.'}</p>
       ${g.spieler.map(p => { const d = GR.det[p], tot = k(p) + Math.round(d.w / 10) + d.v;
         return `<div class="g-ein">
-          <div class="g-ein-kopf"><b>${esc(gName(p))}</b><span class="g-ein-tot" id="gt-${p}">${d.k === '' && !(auto && auto.p === p) ? '–' : '+' + tot}</span></div>
-          <div class="g-ein-zeile"><input class="feld" id="gm-${p}" inputmode="numeric" placeholder="${auto && auto.p === p ? auto.v + ' (auto)' : 'Punkte'}" value="${esc(d.k)}" data-p="${p}">
+          <div class="g-ein-kopf"><b>${esc(gName(p))}</b><span class="g-ein-tot" id="gt-${p}">+${tot}</span></div>
+          <div class="g-ein-zeile"><input class="feld" id="gm-${p}" inputmode="numeric" placeholder="0" value="${esc(d.k)}" data-p="${p}">
             <button class="chip ${d.v ? 'an' : ''}" data-a="g-vorg" data-p="${p}">Vorgworfe${d.v ? ' +' + d.v : ''}</button>${d.v ? `<button class="g-null" data-a="g-vorg0" data-p="${p}" aria-label="Vorgworfe zurück">×</button>` : ''}</div>
           <div class="g-weis"><span>Weis / Tischweis / Stöck${d.w ? ` <b>${wz(d.w)}</b> <button data-a="g-weis0" data-p="${p}">×</button>` : ''}</span>
             ${WEIS.map(w => `<button data-a="g-weis" data-p="${p}" data-w="${w}">+${wz(w)}</button>`).join('')}<button data-a="g-weis" data-p="${p}" data-w="20">Stöck</button></div>
@@ -277,8 +276,8 @@ function grTeil() {
     const { auto, k } = molotowRechne();
     for (const p of g.spieler) {
       const d = GR.det[p], inp = $('#gm-' + p), t = $('#gt-' + p);
-      if (inp) inp.placeholder = auto && auto.p === p ? auto.v + ' (auto)' : 'Punkte';
-      if (t) t.textContent = d.k === '' && !(auto && auto.p === p) ? '–' : '+' + (k(p) + Math.round(d.w / 10) + d.v);
+      if (inp) inp.placeholder = '0';
+      if (t) t.textContent = '+' + (k(p) + Math.round(d.w / 10) + d.v);
     }
   } else {
     const m = GR.trumpf ? g.einst.f[GR.trumpf] : 1, v = Math.min(157, zahl(GR.pkt));
@@ -290,8 +289,6 @@ function rundeSpeichern() {
   const g = spielVon(GR.g.id) || GR.g;
   if (g.typ === 'molotow') {
     const { auto, k } = molotowRechne();
-    const fehlt = g.spieler.filter(p => GR.det[p].k === '' && !(auto && auto.p === p));
-    if (fehlt.length) return toast('Es fehlen Punkte von ' + fehlt.map(gName).join(', '));
     const det = {}; g.spieler.forEach(p => { det[p] = { k: k(p), w: GR.det[p].w, v: GR.det[p].v }; });
     ls.set('pf_g_modus2', GR.modus);
     zuegeSetzen(g, [...(g.zuege || []), { det, zeit: Date.now() }]);
