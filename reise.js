@@ -24,8 +24,7 @@ function bis(ms) {
   return `${Math.ceil(m / 1440)} Tagen`;
 }
 function rKopf(titel, unter, zurueck = 'start') {
-  return `<header class="kopf r-kopf"><button class="zurueck" data-a="ansicht" data-v="${zurueck}" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-  <div class="trip"><span class="ueber">${esc(unter || S.info.name)}</span><span class="tname ohne">${esc(titel)}</span></div></header>`;
+  return `<header class="r-kopf"><button class="zur" data-a="ansicht" data-v="${zurueck}"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>${esc(unter || S.info.name)}</button>${titel ? `<h1 class="r-h1">${esc(titel)}</h1>` : ''}</header>`;
 }
 const pfeil = '<svg class="r-pfeil" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>';
 
@@ -75,52 +74,94 @@ function finanzSub() {
   const s = !id ? '' : v > 0.009 ? `Du bekommst ${geld(v)}` : v < -0.009 ? `Du schuldest ${geld(-v)}` : 'Du bist quitt';
   return { total, s };
 }
+const WTL = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+const MON = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+const tagSchl = d => `${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())}`;
+const uhrAus = (txt, d) => { const m = String(txt || '').match(/(\d{1,2})[:.](\d{2})/); if (!m) return null; const x = new Date(d); x.setHours(+m[1], +m[2], 0, 0); return x; };
+// Reiseablauf: Flüge, Ein-/Auschecken und Programmpunkte nach Tag
+function ablauf() {
+  const rd = RD() || {}, f = rd.flug || [], u = rd.unterkunft, h = rd.checkinStunden || 23, ich = ichId(), ci = S.info.checkin || {}, p = [];
+  f.forEach(x => {
+    const ab = new Date(x.ab), cio = ab.getTime() - h * 3600e3, jetzt = Date.now(), drin = ich && ci[x.nr]?.[ich];
+    const sub = drin ? 'Du bist eingecheckt' : jetzt < cio ? `Online-Check-in ab ${datumKurz(new Date(cio))} ${zeitKurz(new Date(cio))}` : jetzt < ab.getTime() ? 'Online-Check-in ist offen' : '';
+    p.push({ d: ab, titel: `Flug ${x.nr} nach ${x.nachOrt || x.nach}`, sub, v: 'flug', heiss: !drin && jetzt >= cio && jetzt < ab.getTime() });
+  });
+  if (u && f.length) {
+    const ein = uhrAus(u.checkin, new Date(f[0].an)), aus = uhrAus(u.checkout, new Date(f[f.length - 1].ab));
+    const wo = (u.kurz || u.name || '').split(' · ')[0];
+    if (ein) p.push({ d: ein, titel: `Einchecken ${u.typ || 'Unterkunft'}`, sub: wo, v: 'unterkunft' });
+    if (aus) p.push({ d: aus, titel: 'Auschecken', sub: 'Gepäck mitnehmen', v: 'unterkunft' });
+  }
+  const ohne = [];
+  for (const a of S.akt || []) {
+    const st = a.status === 'gebucht' ? `gebucht${a.tickets ? ` · ${a.tickets} Ticket${a.tickets > 1 ? 's' : ''}` : ''}` : a.status === 'geplant' ? 'noch nicht gebucht' : 'Idee';
+    const x = { titel: a.titel, sub: [a.ort, st].filter(Boolean).join(' · '), akt: a.id, mitZeit: (a.wann || '').length > 10 };
+    if (a.wann) { x.d = new Date(a.wann.length > 10 ? a.wann : a.wann + 'T12:00'); p.push(x); } else ohne.push(x);
+  }
+  p.sort((a, b) => a.d - b.d);
+  return { p, ohne };
+}
+function zeileAblauf(x, naechst) {
+  const attr = x.akt ? `data-a="rv-akt" data-id="${x.akt}"` : `data-a="ansicht" data-v="${x.v}"`;
+  const zeit = x.d && (x.akt ? x.mitZeit : true) ? zeitKurz(x.d) : '';
+  return `<button class="b-zeile ${naechst ? 'naechst' : ''} ${x.heiss ? 'heiss' : ''}" ${attr}><span class="b-zeit">${zeit}</span><span class="b-was"><b>${esc(x.titel)}</b>${x.sub ? `<span>${esc(x.sub)}</span>` : ''}</span></button>`;
+}
 RV.start = function () {
-  const rd = RD(), u = rd?.unterkunft, st = flugStatus(), fin = finanzSub(), stadt = stadtVon();
-  const offenS = (S.spiele || []).filter(g => g.status === 'laeuft');
-  const teilen = (S.orte || []).filter(o => Date.now() - (o.zeit || 0) < 15 * 60e3).length;
-  const kart = u?.lat ? osmKachel(u.lat, u.lng) : null;
-  const akt = S.akt || [];
-  const naechste = akt.find(a => a.wann && new Date(a.wann).getTime() > Date.now() - 6 * 3600e3);
-  const kach = (v, titel, sub, extra = '', cls = '') => `<button class="r-kachel ${cls}" data-a="ansicht" data-v="${v}">${extra}<span class="kn">${titel}</span>${sub ? `<span class="r-sub">${sub}</span>` : ''}</button>`;
-  return `<div class="wrap uebersicht ${istZu() ? 'zu' : ''}">${kopfHtml()}
-  <div class="r-gitter">
-    ${kach('bar', 'Finanzen', `${esc(wg())} ${geld(fin.total)} total${fin.s ? ' · ' + esc(fin.s) : ''}`, '<img src="img/bier.jpg" alt="">', 'gross bild')}
-    ${kach('flug', st ? `${esc(st.x.von)} <i>→</i> ${esc(st.x.nach)}` : 'Flug', st ? `<b>${esc(st.txt)}</b>` : 'Noch keine Flugdaten', '', 'typo' + (st?.offen ? ' heiss' : ''))}
-    ${kach('unterkunft', 'Unterkunft', u ? esc(u.kurz || u.name || '') : 'Noch leer', u?.fotos?.[0] ? `<img src="${esc(u.fotos[0])}" alt="" referrerpolicy="no-referrer">` : '', u?.fotos?.[0] ? 'bild' : 'typo')}
-    ${kach('akt', 'Aktivitäten', naechste ? `${esc(datumKurz(new Date(naechste.wann)))} ${esc(naechste.titel)}` : akt.length ? `${akt.length} eingetragen` : 'Noch nichts geplant', '', 'typo')}
-    ${kach('woist', 'Wo ist', teilen ? `${teilen} teilen ihren Standort` : (S.info.treffpunkt ? 'Treffpunkt gesetzt' : 'Karte & Treffpunkt'), kart ? `<img class="r-karte" src="${kart}" alt="">` : '', kart ? 'bild karte' : 'typo')}
-    ${kach('games', 'Games', offenS.length ? `<b>${offenS.length} läuft</b>` : 'Hose abe · Tschigg · Jass', '<span class="r-farben">♠ ♥ ♣ ♦</span>', 'typo' + (stadt && STADT[stadt] ? '' : ' breit'))}
-    ${stadt && STADT[stadt] ? kach('infos', esc(STADT[stadt].titel), esc(STADT[stadt].kurz), '<span class="r-farben">PL</span>', 'typo') : ''}
-  </div></div>`;
+  const rd = RD(), fin = finanzSub(), stadt = stadtVon(), f = rd?.flug || [];
+  const offenS = (S.spiele || []).filter(g => g.status === 'laeuft').length;
+  const von = f[0] ? new Date(f[0].ab) : null, bisD = f.length ? new Date(f[f.length - 1].an) : null;
+  const zeitraum = von ? `${WT[von.getDay()]} ${von.getDate()}.${von.getMonth() === bisD.getMonth() ? '' : ' ' + MON[von.getMonth()]} – ${WT[bisD.getDay()]} ${bisD.getDate()}. ${MON[bisD.getMonth()]}` : '';
+  const id = ichId(), v = id ? r2(saldi()[id] || 0) : 0;
+  const saldo = !id || Math.abs(v) < 0.01 ? ['Finanzen', `${wg()} ${geld(fin.total)} total`] : v > 0 ? ['Du bekommst', `${wg()} ${geld(v)}`] : ['Du schuldest', `${wg()} ${geld(-v)}`];
+  const { p, ohne } = ablauf(), jetzt = Date.now();
+  const naechstI = p.findIndex(x => x.d.getTime() > jetzt - 2 * 3600e3);
+  let tage = '', letzt = '';
+  p.forEach((x, i) => {
+    const k = tagSchl(x.d);
+    if (k !== letzt) { tage += `<h2 class="b-tag ${x.d < new Date(new Date().toDateString()) ? 'vorbei' : ''}">${WTL[x.d.getDay()]} ${x.d.getDate()}.${x.d.getMonth() + 1}.</h2>`; letzt = k; }
+    tage += zeileAblauf(x, i === naechstI);
+  });
+  if (ohne.length) tage += `<h2 class="b-tag">Noch ohne Datum</h2>${ohne.map(x => zeileAblauf(x)).join('')}`;
+  const zeile = (v2, t, s) => `<button class="b-zeile" data-a="ansicht" data-v="${v2}"><span class="b-was"><b>${t}</b>${s ? `<span>${esc(s)}</span>` : ''}</span></button>`;
+  return `<div class="wrap b-start ${istZu() ? 'zu' : ''}">${kopfHtml()}
+    <p class="b-sub">${esc([zeitraum, personen().length + ' Personen'].filter(Boolean).join(' · '))}</p>
+    <button class="b-saldo" data-a="ansicht" data-v="bar"><span>${saldo[0]}</span><b>${esc(saldo[1])}</b></button>
+    <div class="b-knoepfe ${stadt && STADT[stadt] ? '' : 'zwei'}"><button data-a="ansicht" data-v="woist">Karte</button><button data-a="ansicht" data-v="games">Games${offenS ? ` <i>${offenS}</i>` : ''}</button>${stadt && STADT[stadt] ? '<button data-a="ansicht" data-v="infos">Infos</button>' : ''}</div>
+    ${tage || `<div class="b-leer">${zeile('flug', 'Flug', 'Noch keine Flugdaten')}${zeile('unterkunft', 'Unterkunft', 'Noch leer')}</div>`}
+    <div class="b-unten"><button data-a="rv-aktneu">+ Programmpunkt</button>${tage ? '<button data-a="ansicht" data-v="akt">Ganzes Programm</button>' : ''}</div>
+  </div>`;
 };
+
+// Aufklapp-Abschnitt: Titel, rechts eine kurze Vorschau, Inhalt erst beim Antippen
+const klappR = (titel, vorschau, inhalt, offen) => inhalt ? `<details class="r-klapp" ${offen ? 'open' : ''}><summary><b>${esc(titel)}</b><span>${esc(vorschau || '')}</span></summary><div class="r-klapp-in">${inhalt}</div></details>` : '';
+const absaetze = a => (a || []).map(x => `<p>${esc(x)}</p>`).join('');
 
 /* ---------- Flug ---------- */
 RV.flug = function () {
   const rd = RD(), f = rd?.flug || [];
   if (!f.length) return `<div class="wrap">${rKopf('Flug')}<p class="text r-leer">Noch keine Flugdaten. Im Trip-Menü unter «Reisedaten» eintragen.</p></div>`;
-  const st = flugStatus(), h = rd.checkinStunden || 23, ich = ichId(), ci = S.info.checkin || {};
+  const h = rd.checkinStunden || 23, ich = ichId(), ci = S.info.checkin || {}, jetzt = Date.now();
   const fl = f.map((x, i) => {
     const ab = new Date(x.ab), an = new Date(x.an), cio = new Date(ab.getTime() - h * 3600e3);
     const dauer = Math.round((an - ab) / 60000), wer = Object.keys(ci[x.nr] || {}).filter(k => ci[x.nr][k]);
-    const ichDrin = ich && ci[x.nr]?.[ich];
-    return `<section class="r-flug">
-      <div class="r-flug-kopf"><span>${esc(x.richtung || (i ? 'Rückflug' : 'Hinflug'))}</span><span>${esc(x.nr)} · ${esc(datumKurz(ab))}</span></div>
-      <div class="r-strecke"><div><b>${esc(x.von)}</b><span>${esc(zeitKurz(ab))}</span><small>${esc(x.vonOrt || '')}</small></div>
-        <div class="r-linie"><span>${Math.floor(dauer / 60)} h ${zwei(dauer % 60)}</span></div>
-        <div><b>${esc(x.nach)}</b><span>${esc(zeitKurz(an))}</span><small>${esc(x.nachOrt || '')}</small></div></div>
-      <div class="r-flug-info">${esc([x.op && 'Durchgeführt von ' + x.op, x.typ].filter(Boolean).join(' · '))}</div>
-      <div class="r-ci"><span>Check-in ab <b>${esc(datumKurz(cio))} ${esc(zeitKurz(cio))}</b></span><span>${wer.length}/${personen().length} eingecheckt</span></div>
-      ${ich ? `<button class="chip ${ichDrin ? 'an' : ''} r-ci-knopf" data-a="rv-checkin" data-nr="${esc(x.nr)}">${ichDrin ? '✓ Ich bin eingecheckt' : 'Ich bin eingecheckt'}</button>` : ''}
+    const ichDrin = ich && ci[x.nr]?.[ich], offen = jetzt >= cio.getTime() && jetzt < ab.getTime();
+    return `<section class="f-block">
+      <h2 class="f-tag">${esc(x.richtung || (i ? 'Rückflug' : 'Hinflug'))} · ${esc(WTL[ab.getDay()])} ${ab.getDate()}.${ab.getMonth() + 1}.</h2>
+      <div class="f-strecke"><div><b>${esc(zeitKurz(ab))}</b><span>${esc(x.vonOrt || x.von)} ${esc(x.von)}</span></div>
+        <div class="f-dauer">${Math.floor(dauer / 60)} h ${zwei(dauer % 60)}</div>
+        <div class="rechts"><b>${esc(zeitKurz(an))}</b><span>${esc(x.nachOrt || x.nach)} ${esc(x.nach)}</span></div></div>
+      <p class="r-grau">${esc([x.nr, x.op, x.typ].filter(Boolean).join(' · '))}</p>
+      <div class="f-ci ${offen && !ichDrin ? 'heiss' : ''}"><div><small>Online-Check-in</small><b>${offen ? 'jetzt offen' : jetzt >= ab.getTime() ? 'vorbei' : `ab ${esc(datumKurz(cio))} ${esc(zeitKurz(cio))}`}</b><small>${wer.length} von ${personen().length} eingecheckt</small></div>
+        ${ich ? `<button class="chip ${ichDrin ? 'an' : ''}" data-a="rv-checkin" data-nr="${esc(x.nr)}">${ichDrin ? '✓ Eingecheckt' : 'Ich bin eingecheckt'}</button>` : ''}</div>
     </section>`;
   }).join('');
-  const buch = (rd.buchungen || []).map(b => `<div class="r-buchung"><b>${esc(b.code)}</b><span>${(b.namen || []).map(esc).join(', ')}</span></div>`).join('');
-  return `<div class="wrap">${rKopf('Flug')}
-    ${st ? `<div class="r-countdown ${st.offen ? 'heiss' : ''}"><b>${esc(st.txt)}</b><span>${esc(st.sub)}</span></div>` : ''}
-    ${fl}
-    ${rd.gepaeck?.length ? `<div class="abschnitt">Was ist dabei${rd.tarif ? ' · ' + esc(rd.tarif) : ''}</div><ul class="r-liste">${rd.gepaeck.map(g => `<li>${esc(g)}</li>`).join('')}</ul>` : ''}
-    ${buch ? `<div class="abschnitt">Buchungen</div>${buch}` : ''}
-    ${rd.flugHinweise?.length ? `<div class="abschnitt">Gut zu wissen</div><ul class="r-liste">${rd.flugHinweise.map(g => `<li>${esc(g)}</li>`).join('')}</ul>` : ''}
+  const buch = (rd.buchungen || []).map(b => `<p><b class="r-code">${esc(b.code)}</b> ${(b.namen || []).map(esc).join(', ')}</p>`).join('');
+  return `<div class="wrap">${rKopf('Flug')}${fl}
+    <div class="r-klappen">
+      ${klappR('Gepäck', rd.gepaeck?.[0] || '', (rd.tarif ? `<p class="r-grau">Tarif ${esc(rd.tarif)}</p>` : '') + absaetze(rd.gepaeck), true)}
+      ${klappR('Buchungen', (rd.buchungen || []).map(b => b.code).join(', '), buch)}
+      ${klappR('Gut zu wissen', rd.flugHinweise?.[0] || '', absaetze(rd.flugHinweise))}
+    </div>
     ${(rd.flugLinks || []).map(l => `<a class="btn" href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.t)}</a>`).join('')}
   </div>`;
 };
@@ -129,20 +170,23 @@ RV.flug = function () {
 RV.unterkunft = function () {
   const u = RD()?.unterkunft;
   if (!u) return `<div class="wrap">${rKopf('Unterkunft')}<p class="text r-leer">Noch keine Unterkunft. Im Trip-Menü unter «Reisedaten» eintragen.</p></div>`;
+  const n = (u.fotos || []).length;
   const fotos = (u.fotos || []).map(f => `<img src="${esc(f)}" alt="" loading="lazy" referrerpolicy="no-referrer">`).join('');
   const maps = u.lat ? `https://www.google.com/maps/search/?api=1&query=${u.lat},${u.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(u.adresse || '')}`;
-  const li = (t, a) => a?.length ? `<div class="abschnitt">${t}</div><ul class="r-liste">${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
-  return `<div class="wrap">${rKopf(u.typ || 'Unterkunft')}
-    ${fotos ? `<div class="r-fotos">${fotos}</div>` : ''}
-    <h2 class="r-titel">${esc(u.name || '')}</h2>
-    ${u.host ? `<p class="r-grau">Gastgeber: ${esc(u.host)}</p>` : ''}
-    <div class="r-zeiten"><div><span>Check-in</span><b>${esc(u.checkin || '–')}</b></div><div><span>Check-out</span><b>${esc(u.checkout || '–')}</b></div></div>
-    <div class="abschnitt">Adresse</div>
-    <p class="r-adresse">${esc(u.adresse || '')}</p>
-    <div class="reihe"><a class="btn" href="${maps}" target="_blank" rel="noopener">Karte öffnen</a><button class="btn" data-a="rv-kopiere" data-t="${esc(u.adresse || '')}">Kopieren</button></div>
-    ${li('Das Wichtigste', u.infos)}${li('Zimmer', u.zimmer)}${li('Hausregeln', u.regeln)}
-    ${u.code ? `<p class="r-grau r-code">Bestätigungscode <b>${esc(u.code)}</b>${u.gebuchtVon ? ' · gebucht von ' + esc(u.gebuchtVon) : ''}</p>` : ''}
-    ${u.link ? `<a class="btn" href="${esc(u.link)}" target="_blank" rel="noopener">Inserat ansehen</a>` : ''}
+  const adr = String(u.adresse || '').split(/,\s*/);
+  const buchung = [u.code ? `<p>Bestätigungscode <b class="r-code">${esc(u.code)}</b></p>` : '', u.gebuchtVon ? `<p>Gebucht von ${esc(u.gebuchtVon)}</p>` : '', u.link ? `<p><a href="${esc(u.link)}" target="_blank" rel="noopener">Inserat ansehen ›</a></p>` : ''].join('');
+  return `<div class="wrap">${rKopf('')}
+    ${fotos ? `<div class="u-fotos"><div class="u-band" onscroll="this.nextElementSibling.textContent=Math.round(this.scrollLeft/this.clientWidth)+1+' / ${n}'">${fotos}</div><span>1 / ${n}</span></div>` : ''}
+    <h1 class="r-h1">${esc(u.titel || (String(u.name || '').length > 30 ? (u.kurz || '').split(' · ')[0] || u.typ : u.name) || 'Unterkunft')}</h1>
+    <p class="r-grau">${esc([u.typ, String(u.host || '').replace(/\s*\(.*\)/, '')].filter(Boolean).join(' · '))}</p>
+    <div class="u-fakten"><div><small>Check-in</small><b>${esc(u.checkin || '–')}</b></div><div><small>Check-out</small><b>${esc(u.checkout || '–')}</b></div></div>
+    <div class="u-adr"><button data-a="rv-kopiere" data-t="${esc(u.adresse || '')}">${adr.map(esc).join('<br>')}</button><a href="${maps}" target="_blank" rel="noopener">Karte ›</a></div>
+    <div class="r-klappen">
+      ${klappR('Wichtig zu wissen', '', absaetze(u.infos), true)}
+      ${klappR('Schlafen', u.zimmer?.[0] || '', absaetze(u.zimmer))}
+      ${klappR('Hausregeln', u.regeln?.[0] || '', absaetze(u.regeln))}
+      ${klappR('Buchung', u.code || '', buchung)}
+    </div>
   </div>`;
 };
 
@@ -150,22 +194,21 @@ RV.unterkunft = function () {
 const AKT_STATUS = { idee: 'Idee', geplant: 'Geplant', gebucht: 'Gebucht' };
 RV.akt = function () {
   const akt = S.akt || [];
-  const karten = akt.map(a => {
-    const d = a.wann ? new Date(a.wann) : null;
-    return `<button class="r-akt" data-a="rv-akt" data-id="${a.id}">
-      <div class="r-akt-tag">${d ? `<b>${d.getDate()}</b><span>${WT[d.getDay()]}</span>` : '<b>?</b>'}</div>
-      <div class="r-akt-txt"><b>${esc(a.titel)}</b><span>${esc([d && a.wann.length > 10 ? zeitKurz(d) : '', a.ort].filter(Boolean).join(' · '))}</span>
-      <span class="r-akt-status ${a.status || 'idee'}">${esc(AKT_STATUS[a.status] || 'Idee')}${a.tickets ? ` · ${a.tickets} Ticket${a.tickets > 1 ? 's' : ''}` : ''}</span></div>${pfeil}</button>`;
+  const zeilen = akt.map(a => {
+    const d = a.wann ? new Date(a.wann.length > 10 ? a.wann : a.wann + 'T12:00') : null;
+    const st = a.status === 'gebucht' ? `gebucht${a.tickets ? ` · ${a.tickets} Ticket${a.tickets > 1 ? 's' : ''}` : ''}` : a.status === 'geplant' ? 'noch nicht gebucht' : 'Idee';
+    return `<button class="b-zeile" data-a="rv-akt" data-id="${a.id}"><span class="b-zeit">${d ? `${WT[d.getDay()]} ${d.getDate()}.${d.getMonth() + 1}.${a.wann.length > 10 ? '<br>' + zeitKurz(d) : ''}` : '–'}</span>
+      <span class="b-was"><b>${esc(a.titel)}</b><span>${esc([a.ort, st].filter(Boolean).join(' · '))}</span></span></button>`;
   }).join('');
-  return `<div class="wrap">${rKopf('Aktivitäten')}
-    ${karten || '<p class="text r-leer">Noch nichts geplant.</p>'}
-    <button class="btn gelb" data-a="rv-aktneu">Aktivität eintragen</button></div>`;
+  return `<div class="wrap">${rKopf('Programm')}
+    <div class="r-liste-z">${zeilen || '<p class="text r-leer">Noch nichts geplant.</p>'}</div>
+    <button class="btn gelb" data-a="rv-aktneu">Programmpunkt eintragen</button></div>`;
 };
 function aktForm(a) {
   a = a || {};
   const tag = a.wann ? a.wann.slice(0, 10) : (RD()?.flug?.[0]?.ab || '').slice(0, 10);
   const zeit = a.wann && a.wann.length > 10 ? a.wann.slice(11, 16) : '';
-  sheet(`${kopfS(a.id ? 'Aktivität' : 'Neue Aktivität')}
+  sheet(`${kopfS(a.id ? 'Programmpunkt' : 'Neuer Programmpunkt')}
     <span class="lab">Was</span><input class="feld" id="ak-titel" value="${esc(a.titel || '')}" placeholder="z. B. Salzmine Wieliczka" autocomplete="off">
     <div class="reihe r-zwei"><div><span class="lab">Tag</span><input class="feld" type="date" id="ak-tag" value="${esc(tag)}"></div><div><span class="lab">Zeit</span><input class="feld" type="time" id="ak-zeit" value="${esc(zeit)}"></div></div>
     <span class="lab">Wo / Treffpunkt</span><input class="feld" id="ak-ort" value="${esc(a.ort || '')}" autocomplete="off">
@@ -174,7 +217,7 @@ function aktForm(a) {
     ${a.id ? `<span class="lab">Tickets</span><div id="ak-tickets" class="r-tickets"><p class="r-grau">Tickets werden geladen …</p></div>
       <button class="btn" data-a="rv-ticketneu" data-id="${a.id}">Ticket hinzufügen (Foto oder PDF)</button>` : ''}
     <button class="btn gelb" data-a="rv-aksave" data-id="${a.id || ''}">Speichern</button>
-    ${a.id ? `<button class="btn leise warn" data-a="rv-akweg" data-id="${a.id}">Aktivität löschen</button>` : ''}`);
+    ${a.id ? `<button class="btn leise warn" data-a="rv-akweg" data-id="${a.id}">Programmpunkt löschen</button>` : ''}`);
   if (a.id) ticketsLaden(a.id);
 }
 async function ticketsLaden(id) {
@@ -349,19 +392,22 @@ RV.infos = function () {
   const s = STADT[stadtVon()];
   if (!s) return `<div class="wrap">${rKopf('Infos')}<p class="text r-leer">Für diese Stadt gibt es noch keine Infos.</p></div>`;
   if (!ZL.kurs && !ZL.holt) { ZL.holt = true; holeWk('CHF', s.wg).then(r => { ZL.kurs = r; ZL.holt = false; if (S.ansicht === 'infos') render(); }); }
-  const li = a => `<ul class="r-liste">${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
-  return `<div class="wrap">${rKopf(s.titel)}
-    <div class="abschnitt">Notfall</div>
-    ${s.notruf.map(([n, t]) => `<a class="r-notruf" href="tel:${n.replace(/\s/g, '')}"><b>${esc(n)}</b><span>${esc(t)}</span></a>`).join('')}
-    <div class="abschnitt">Złoty-Rechner${ZL.kurs ? ` · 1 CHF = ${ZL.kurs.r.toLocaleString('de-CH', { maximumFractionDigits: 3 })} zł` : ''}</div>
-    <div class="r-rechner"><label><span>zł</span><input class="feld" id="zl-pln" inputmode="decimal" placeholder="100"></label><label><span>CHF</span><input class="feld" id="zl-chf" inputmode="decimal" placeholder="${ZL.kurs ? geld(100 / ZL.kurs.r) : ''}"></label></div>
-    ${!ZL.kurs ? '<p class="r-grau">Kurs wird geladen … (braucht Netz)</p>' : ''}
-    <div class="abschnitt">Geld</div>${li(s.geld)}
-    <div class="abschnitt">Polnisch für die Bar</div>
-    <div class="r-saetze">${s.saetze.map(([p, a, d]) => `<div><b>${esc(p)}</b><span>[${esc(a)}]</span><em>${esc(d)}</em></div>`).join('')}</div>
-    <div class="abschnitt">Unterwegs</div>${li(s.unterwegs)}
-    <div class="abschnitt">Gut zu wissen</div>${li(s.regeln)}
-    ${s.tipps.map(([t, a]) => `<div class="abschnitt">${esc(t)}</div>${li(a)}`).join('')}
+  const nr = s.notruf.slice(0, 3), eda = s.notruf[3];
+  const kurzT = t => t.replace(/\s*\(.*\)/, '');
+  const saetze = s.saetze.map(([p, a, d]) => `<div class="i-satz"><div><b>${esc(p)}</b><em>${esc(a)}</em></div><span>${esc(d)}</span></div>`).join('');
+  return `<div class="wrap">${rKopf(s.titel.replace(/-Infos$/, ''))}
+    <p class="r-grau">Was man vor Ort wissen muss</p>
+    <div class="i-notruf">${nr.map(([n, t]) => `<a href="tel:${n.replace(/\s/g, '')}"><b>${esc(n)}</b><small>${esc(kurzT(t))}</small></a>`).join('')}</div>
+    ${eda ? `<p class="i-eda">Helpline EDA (Schweiz) <a href="tel:${eda[0].replace(/\s/g, '')}">${esc(eda[0])}</a></p>` : ''}
+    <div class="i-rechner"><label><input id="zl-pln" inputmode="decimal" placeholder="100"><span>zł</span></label><i>=</i><label><input id="zl-chf" inputmode="decimal" placeholder="${ZL.kurs ? geld(100 / ZL.kurs.r) : '…'}"><span>CHF</span></label></div>
+    <p class="r-grau i-kurs">${ZL.kurs ? `Kurs heute: 1 CHF = ${ZL.kurs.r.toLocaleString('de-CH', { maximumFractionDigits: 3 })} zł` : 'Kurs wird geladen … (braucht Netz)'}</p>
+    <div class="r-klappen">
+      ${klappR('Polnisch für die Bar', '', saetze, true)}
+      ${klappR('Geld', 'Immer in Złoty zahlen', absaetze(s.geld))}
+      ${klappR('Gut zu wissen', 'Kein Alkohol auf der Strasse', absaetze(s.regeln))}
+      ${klappR('Unterwegs', 'Bolt ist meist günstiger', absaetze(s.unterwegs))}
+      ${s.tipps.map(([t, a]) => klappR(t, a[0].split(/[:,(]/)[0], absaetze(a))).join('')}
+    </div>
   </div>`;
 };
 document.addEventListener('input', e => {
