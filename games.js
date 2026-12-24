@@ -145,16 +145,26 @@ function molotowHtml(g, st) {
 }
 /* Jasstafel: oben 100er-Striche, Diagonale 50er-Kreuze, unten 20er-Striche, Rest als Zahl */
 function kreide(seed) { let s = seed * 9301 + 49297; return () => { s = (s * 9301 + 49297) % 233280; return s / 233280 - .5; }; }
-function tafelHalb(total, name, y0, seed) {
+// Wie auf der echten Tafel Runde für Runde anschreiben: oben 100er-Striche, Mitte 50er (ein Strich = 50, zwei werden zum Kreuz = 100),
+// unten 20er-Striche, Rest als Zahl
+function tafelTeile(runden) {
+  let n100 = 0, n50 = 0, n20 = 0, rest = 0;
+  for (const p of runden) { n100 += Math.floor(p / 100); n50 += Math.floor(p % 100 / 50); n20 += Math.floor(p % 50 / 20); rest += p % 50 % 20; }
+  n20 += Math.floor(rest / 20); rest %= 20;
+  return { n100, n50, n20, rest };
+}
+function tafelHalb(total, name, y0, seed, runden) {
   const r = kreide(seed), j = v => (v + r() * 1.6).toFixed(1);
-  const n100 = Math.floor(total / 100), n50 = Math.floor(total % 100 / 50), n20 = Math.floor(total % 50 / 20), rest = total % 50 % 20;
+  const { n100, n50, n20, rest } = tafelTeile(runden && runden.reduce((a, b) => a + b, 0) === total ? runden : [total]);
   const L = 34, R = 330, T = y0 + 34, B = y0 + 118;
   let s = `<text x="16" y="${y0 + 18}" class="t-name">${esc(name)}</text><text x="${R}" y="${y0 + 18}" class="t-zahl" text-anchor="end">${total}</text>`;
   s += `<path class="t-linie" d="M${L} ${T} L${R} ${T} L${L} ${B} L${R} ${B}"/>`;
   const strich = (x, y, i) => { if ((i + 1) % 5 === 0) return `<path d="M${j(x - 33)} ${j(y + 7)} L${j(x + 3)} ${j(y - 9)}"/>`; return `<path d="M${j(x)} ${j(y - 11)} L${j(x)} ${j(y + 11)}"/>`; };
   let x = L + 8;
   for (let i = 0; i < n100; i++) { s += strich(x, T, i); x += (i + 1) % 5 === 0 ? 14 : 9; }
-  for (let i = 0; i < n50; i++) { const t = .5 + i * .08, cx = R - (R - L) * t, cy = T + (B - T) * t; s += `<path d="M${j(cx - 7)} ${j(cy - 7)} L${j(cx + 7)} ${j(cy + 7)} M${j(cx + 7)} ${j(cy - 7)} L${j(cx - 7)} ${j(cy + 7)}"/>`; }
+  const zeichen = Math.ceil(n50 / 2), schritt = Math.min(.08, .8 / Math.max(1, zeichen));
+  for (let i = 0; i < zeichen; i++) { const t = .12 + i * schritt, cx = R - (R - L) * t, cy = T + (B - T) * t, kreuz = 2 * i + 1 < n50;
+    s += `<path d="M${j(cx - 7)} ${j(cy - 9)} L${j(cx + 7)} ${j(cy + 9)}${kreuz ? ` M${j(cx + 7)} ${j(cy - 9)} L${j(cx - 7)} ${j(cy + 9)}` : ''}"/>`; }
   x = L + 8;
   for (let i = 0; i < n20; i++) { s += strich(x, B, i); x += (i + 1) % 5 === 0 ? 14 : 9; }
   if (rest) s += `<text x="${R - 4}" y="${B + 26}" class="t-rest" text-anchor="end">${rest}</text>`;
@@ -162,7 +172,7 @@ function tafelHalb(total, name, y0, seed) {
 }
 function schieberHtml(g, st) {
   const tn = i => teamsVon(g)[i].map(gName).join(' & '), ziel = g.einst.ziel;
-  const svg = `<svg class="g-tafel" viewBox="0 0 346 300" aria-label="Jasstafel"><g class="t-kreide">${tafelHalb(st.tot[0], tn(0), 0, 7 + st.runden.length)}<path class="t-mitte" d="M10 150 L336 150"/>${tafelHalb(st.tot[1], tn(1), 150, 31 + st.runden.length)}</g></svg>`;
+  const svg = `<svg class="g-tafel" viewBox="0 0 346 300" aria-label="Jasstafel"><g class="t-kreide">${tafelHalb(st.tot[0], tn(0), 0, 7 + st.runden.length, st.runden.map(x => x.r[0]))}<path class="t-mitte" d="M10 150 L336 150"/>${tafelHalb(st.tot[1], tn(1), 150, 31 + st.runden.length, st.runden.map(x => x.r[1]))}</g></svg>`;
   const letzte = st.runden.slice(-6).reverse().map(r => `<div class="g-sr"><span>${esc(TRUMPF.find(t => t[0] === r.trumpf)?.[1] || '')} ×${r.m}${r.match != null ? ' · Match' : ''}</span><b>${r.r[0]}</b><b>${r.r[1]}</b></div>`).join('');
   return `<div class="g-rahmen">${svg}</div>
   <div class="g-stand"><div><span>${esc(tn(0))}</span><b>${st.tot[0]}</b><small>noch ${Math.max(0, ziel - st.tot[0])}</small></div><div><span>${esc(tn(1))}</span><b>${st.tot[1]}</b><small>noch ${Math.max(0, ziel - st.tot[1])}</small></div></div>
