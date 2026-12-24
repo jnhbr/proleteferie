@@ -60,6 +60,8 @@ function molotowZustand(g) {
   const fertig = ueber || ende;
   return { tot, runden, fertig, verlierer: fertig ? g.spieler.filter(p => tot[p] === max) : [], gewinner: fertig ? g.spieler.filter(p => tot[p] === min) : [] };
 }
+// Teams aus der Sitzreihenfolge (Firestore kann keine Listen in Listen speichern)
+const teamsVon = g => [g.spieler.slice(0, 2), g.spieler.slice(2, 4)];
 function schieberZustand(g) {
   const f = g.einst.f, tot = [0, 0], runden = [];
   for (const z of g.zuege || []) {
@@ -70,7 +72,7 @@ function schieberZustand(g) {
   const z = g.einst.ziel, sieg = tot[0] >= z || tot[1] >= z ? (tot[0] >= tot[1] ? 0 : 1) : null;
   const ende = (g.zuege || []).some(x => x.ende);
   const fertig = sieg !== null || ende, s = sieg ?? (tot[0] >= tot[1] ? 0 : 1);
-  return { tot, runden, fertig, gewinner: fertig ? g.teams[s] : [], verlierer: fertig ? g.teams[1 - s] : [], siegTeam: fertig ? s : null };
+  return { tot, runden, fertig, gewinner: fertig ? teamsVon(g)[s] : [], verlierer: fertig ? teamsVon(g)[1 - s] : [], siegTeam: fertig ? s : null };
 }
 const ZUSTAND = { hose: hoseZustand, tschigg: tschiggZustand, molotow: molotowZustand, schieber: schieberZustand };
 const zustand = g => ZUSTAND[g.typ](g);
@@ -159,13 +161,13 @@ function tafelHalb(total, name, y0, seed) {
   return s;
 }
 function schieberHtml(g, st) {
-  const tn = i => g.teams[i].map(gName).join(' & '), ziel = g.einst.ziel;
+  const tn = i => teamsVon(g)[i].map(gName).join(' & '), ziel = g.einst.ziel;
   const svg = `<svg class="g-tafel" viewBox="0 0 346 300" aria-label="Jasstafel"><g class="t-kreide">${tafelHalb(st.tot[0], tn(0), 0, 7 + st.runden.length)}<path class="t-mitte" d="M10 150 L336 150"/>${tafelHalb(st.tot[1], tn(1), 150, 31 + st.runden.length)}</g></svg>`;
   const letzte = st.runden.slice(-6).reverse().map(r => `<div class="g-sr"><span>${esc(TRUMPF.find(t => t[0] === r.trumpf)?.[1] || '')} ×${r.m}${r.match != null ? ' · Match' : ''}</span><b>${r.r[0]}</b><b>${r.r[1]}</b></div>`).join('');
   return `<div class="g-rahmen">${svg}</div>
   <div class="g-stand"><div><span>${esc(tn(0))}</span><b>${st.tot[0]}</b><small>noch ${Math.max(0, ziel - st.tot[0])}</small></div><div><span>${esc(tn(1))}</span><b>${st.tot[1]}</b><small>noch ${Math.max(0, ziel - st.tot[1])}</small></div></div>
   ${st.fertig ? '' : `<button class="btn gelb" data-a="g-runde" data-id="${g.id}">Runde eintragen</button>`}
-  ${letzte ? `<div class="abschnitt">Letzte Runden</div><div class="g-sr g-sr-kopf"><span>Trumpf</span><b>${esc(g.teams[0].map(p => initialen(gName(p))).join('/'))}</b><b>${esc(g.teams[1].map(p => initialen(gName(p))).join('/'))}</b></div>${letzte}` : ''}`;
+  ${letzte ? `<div class="abschnitt">Letzte Runden</div><div class="g-sr g-sr-kopf"><span>Trumpf</span><b>${esc(teamsVon(g)[0].map(p => initialen(gName(p))).join('/'))}</b><b>${esc(teamsVon(g)[1].map(p => initialen(gName(p))).join('/'))}</b></div>${letzte}` : ''}`;
 }
 
 /* ---------- Neues Spiel ---------- */
@@ -174,7 +176,6 @@ function neuSpielSheet(typ, vorlage) {
   const alle = personen().map(p => p.id);
   GN = { typ, spieler: vorlage?.spieler ? [...vorlage.spieler] : (typ === 'schieber' || typ === 'molotow' ? [] : [...alle]),
     einst: JSON.parse(JSON.stringify(vorlage?.einst || ls.get('pf_g_' + typ, null) || G_STD[typ])) };
-  if (vorlage?.teams) GN.spieler = [...vorlage.teams[0], ...vorlage.teams[1]];
   gnZeichnen();
 }
 function gnZeichnen() {
@@ -202,7 +203,6 @@ function spielStarten() {
   if (T.max && GN.spieler.length !== T.max) return toast(`Genau ${T.max} Spieler`);
   ls.set('pf_g_' + GN.typ, GN.einst);
   const doc = { typ: GN.typ, status: 'laeuft', start: Date.now(), spieler: GN.spieler, einst: GN.einst, zuege: [], von: ichId() };
-  if (GN.typ === 'schieber') doc.teams = [GN.spieler.slice(0, 2), GN.spieler.slice(2, 4)];
   const ref = fb.db.collection(`${pfad()}/spiele`).doc();
   ref.set(doc).catch(fehler);
   S.spiele = [{ id: ref.id, ...doc }, ...(S.spiele || [])];
@@ -243,7 +243,7 @@ function grZeichnen() {
         </div>`; }).join('')}
       <button class="btn gelb" data-a="g-rundeok">Runde speichern</button>`;
   } else {
-    const f = g.einst.f, tn = i => g.teams[i].map(gName).join(' & ');
+    const f = g.einst.f, tn = i => teamsVon(g)[i].map(gName).join(' & ');
     const pk = GR.match != null ? [GR.match === 0 ? 257 : 0, GR.match === 1 ? 257 : 0] : (() => { const v = Math.min(157, zahl(GR.pkt)); return GR.pkt === '' ? [null, null] : GR.team === 0 ? [v, 157 - v] : [157 - v, v]; })();
     const m = GR.trumpf ? f[GR.trumpf] : 1;
     const vor = i => pk[i] == null ? '–' : ((pk[i] + GR.weis[i]) * m);
