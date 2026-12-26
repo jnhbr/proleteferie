@@ -20,7 +20,7 @@ const TRUMPF = [['rosen', 'Rosen'], ['eicheln', 'Eicheln'], ['schellen', 'Schell
 // Bis 26.12.2026 hiess Rosen in der App fälschlich «Schaufeln»
 const trumpfName = t => t === 'schaufeln' ? 'Rosen' : TRUMPF.find(x => x[0] === t)?.[1] || '';
 const PFEIL = { obenabe: 'M0 9 L9 -1 H4 V-9 H-4 V-1 H-9Z', undenufe: 'M0 -9 L9 1 H4 V9 H-4 V1 H-9Z' };
-const trumpfBild = t => PFEIL[t] ? `<svg class="tr-bild" viewBox="-11 -11 22 22" aria-hidden="true"><path d="${PFEIL[t]}"/></svg>` : `<img class="tr-bild" src="img/jass/${t === 'schaufeln' ? 'rosen' : t}.webp" alt="">`;
+const trumpfBild = t => PFEIL[t] ? `<svg class="tr-bild" viewBox="-11 -11 22 22" aria-hidden="true"><path d="${PFEIL[t]}"/></svg>` : `<img class="tr-bild" src="img/jass/${t === 'schaufeln' ? 'rosen' : t}.webp?2" alt="">`;
 const fVon = g => ({ ...g.einst.f, rosen: g.einst.f.rosen ?? g.einst.f.schaufeln ?? 1 });
 const WEIS = [20, 50, 100, 150, 200];
 const MATCH_MOLOTOW = -26;
