@@ -434,11 +434,12 @@ function katZahl(kat){let a=0,b=0;for(const e of S.ein)if(e.kat===kat){a+=e.anza
 
 /* ---------- Ansichten ---------- */
 function render(){
+  if(window.gWarte?.())return;
   const app=$('#app');
   if(!S.code){document.documentElement.classList.remove('fest');app.innerHTML=startHtml();return}
   if(!S.info){app.innerHTML='<div class="laden">Trip wird geladen …</div>';return}
   // Reise-Kacheln (reise.js, games.js) zeichnen sich selbst, ohne Finanz-Navigation
-  if(window.RV?.[S.ansicht]){document.documentElement.classList.remove('fest');app.innerHTML=RV[S.ansicht]();window.nachRender?.();if(!ichId()&&!S.sheet)werBischDu();return}
+  if(window.RV?.[S.ansicht]){document.documentElement.classList.remove('fest');const h=RV[S.ansicht]();if(S.ansicht!=='spiel'||app._h!==h||!app.querySelector('.g-spiel')){app.innerHTML=h;app._h=h}window.nachRender?.();window.gNachRender?.();if(!ichId()&&!S.sheet)werBischDu();return}
   const v={bar:barHtml,verlauf:verlaufHtml,abr:abrHtml,rang:rangHtml}[S.ansicht]||barHtml;
   document.documentElement.classList.toggle('fest',S.ansicht==='bar');
   app.innerHTML=`<div class="wrap ${S.ansicht==='bar'?'bar':''} ${istZu()?'zu':''}">${kopfHtml()}${v()}</div>${navHtml()}`;

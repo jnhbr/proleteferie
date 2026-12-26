@@ -1,6 +1,6 @@
-const C='proleteferie-v29';
+const C='proleteferie-v30';
 const F=['./','index.html','config.js','katalog.js','reise.js','games.js','reise.css','manifest.json','icon-192.png','apple-touch-icon.png',
-  'img/bier.jpg','img/gin.jpg','img/espresso.jpg','img/aperol.jpg','img/essen.jpg','img/uber.jpg','img/unterkunft.jpg','img/flug.jpg','img/auschwitz.jpg','img/jass.jpg','img/geld.jpg'];
+  'img/bier.jpg','img/gin.jpg','img/espresso.jpg','img/aperol.jpg','img/essen.jpg','img/uber.jpg','img/unterkunft.jpg','img/flug.jpg','img/auschwitz.jpg','img/jass.jpg','img/geld.jpg','img/jass/rosen.webp','img/jass/eicheln.webp','img/jass/schellen.webp','img/jass/schilten.webp'];
 // Firebase-Bausteine (feste Version) auf dem Handy behalten: Start klappt auch bei schlechtem Netz
 const FB=['app','firestore'].map(f=>`https://www.gstatic.com/firebasejs/10.12.0/firebase-${f}-compat.js`);
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>Promise.all([...F.map(f=>c.add(f).catch(()=>{})),...FB.map(u=>fetch(new Request(u,{mode:'no-cors'})).then(r=>c.put(u,r)).catch(()=>{}))])));self.skipWaiting()});

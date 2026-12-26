@@ -43,10 +43,12 @@ function reiseOeffne(code) {
     S.orte = q.docs.map(d => ({ id: d.id, ...d.data() }));
     if (S.ansicht === 'woist' && K.map) { karteAktualisieren(); listeAktualisieren(); } else render();
   }, () => {}));
+  let spieleNeu = true;
   fb.unsub.push(fb.db.collection(`${p}/spiele`).onSnapshot(q => {
     S.spiele = q.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.start || 0) - (a.start || 0));
     render();
-  }, () => {}));
+    if (spieleNeu && (q.size || !q.metadata.fromCache)) { spieleNeu = false; setTimeout(() => S.code === code && window.gGeladen?.(), 0); }
+  }, e => window.gVerbindungWeg?.(e)));
   if (ls.get('pf_teile_' + code, false)) standortStart();
 }
 
