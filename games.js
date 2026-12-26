@@ -17,13 +17,14 @@ const G_STD = {
 };
 const G_MERK = typ => typ === 'schieber' ? 'pf_g2_schieber' : 'pf_g_' + typ;
 const TRUMPF = [['rosen', 'Rosen'], ['eicheln', 'Eicheln'], ['schellen', 'Schellen'], ['schilten', 'Schilten'], ['obenabe', 'Obenabe'], ['undenufe', 'Undenufe']];
-// Slalom (abwechselnd oben und unten) nur, wenn in den Einstellungen eingeschaltet
-const trumpfListe = einst => einst.slalom ? [...TRUMPF, ['slalom', 'Slalom']] : TRUMPF;
+// Slalom (abwechselnd, beginnt obe oder une) nur, wenn in den Einstellungen eingeschaltet; ein gemeinsamer Faktor f.slalom
+const trumpfListe = einst => einst.slalom ? [...TRUMPF, ['slalomobe', 'Slalom obe'], ['slalomune', 'Slalom une']] : TRUMPF;
 // Bis 26.12.2026 hiess Rosen in der App fälschlich «Schaufeln»
-const trumpfName = t => t === 'schaufeln' ? 'Rosen' : trumpfListe({ slalom: true }).find(x => x[0] === t)?.[1] || '';
-const PFEIL = { obenabe: 'M0 9 L9 -1 H4 V-9 H-4 V-1 H-9Z', undenufe: 'M0 -9 L9 1 H4 V9 H-4 V1 H-9Z', slalom: 'M-5.5 9 L-.7 2 H-3.4 V-9 H-7.6 V2 H-10.3Z M5.5 -9 L10.3 -2 H7.6 V9 H3.4 V-2 H.7Z' };
+const trumpfName = t => t === 'schaufeln' ? 'Rosen' : t === 'slalom' ? 'Slalom' : trumpfListe({ slalom: true }).find(x => x[0] === t)?.[1] || '';
+const PFEIL = { obenabe: 'M0 9 L9 -1 H4 V-9 H-4 V-1 H-9Z', undenufe: 'M0 -9 L9 1 H4 V9 H-4 V1 H-9Z', slalomobe: 'M-5.5 9 L-.7 2 H-3.4 V-9 H-7.6 V2 H-10.3Z M5.5 -9 L10.3 -2 H7.6 V9 H3.4 V-2 H.7Z', slalomune: 'M-5.5 -9 L-.7 -2 H-3.4 V9 H-7.6 V-2 H-10.3Z M5.5 9 L10.3 2 H7.6 V-9 H3.4 V2 H.7Z' };
+PFEIL.slalom = PFEIL.slalomobe;
 const trumpfBild = t => PFEIL[t] ? `<svg class="tr-bild" viewBox="-11 -11 22 22" aria-hidden="true"><path d="${PFEIL[t]}"/></svg>` : `<img class="tr-bild" src="img/jass/${t === 'schaufeln' ? 'rosen' : t}.webp?2" alt="">`;
-const fVon = g => ({ ...g.einst.f, rosen: g.einst.f.rosen ?? g.einst.f.schaufeln ?? 1, slalom: g.einst.f.slalom ?? 3 });
+const fVon = g => { const s = g.einst.f.slalom ?? 3; return { ...g.einst.f, rosen: g.einst.f.rosen ?? g.einst.f.schaufeln ?? 1, slalom: s, slalomobe: s, slalomune: s }; };
 const WEIS = [20, 50, 100, 150, 200];
 const MATCH_MOLOTOW = -26;
 const spielVon = id => (S.spiele || []).find(g => g.id === id);
@@ -323,7 +324,7 @@ function molotowRundeHtml(g, st) {
         <button class="${d.k === 0 && !d.nu && !L.match ? 'an' : ''}" data-a="g-lk" data-id="${g.id}" data-n="0"><b>0</b><small>abgerundet</small></button>
         <button class="${d.m ? 'an' : ''}" data-a="g-lm" data-id="${g.id}"><b>Match</b><small>−26</small></button>
         <button data-a="g-lv" data-id="${g.id}"><b>+1</b><small>Vorgworfe</small></button></div>
-      <div class="g-fuss">${zurueck}<button class="btn gelb" data-a="g-mpzu">Fertig</button></div></div>`;
+      <div class="g-fuss">${zurueck}<button class="btn gelb" data-a="g-mpzu">Zu den Namen</button></div></div>`;
   }
   const R = L.rest, hinweis = !L.offen.length && !L.match && (L.summe < 15 || L.summe > 16) ? `Summe ist ${L.summe}, normal sind 15 oder 16` : '';
   return `<div class="wrap g-spiel g-voll">${rundeKopf('Runde ' + (st.runden.length + 1), 'Molotow')}${wartetHtml(g)}
@@ -402,7 +403,7 @@ function gnZeichnen() {
   if (GN.typ === 'hose') einst = schritt('leben', e.leben, 'Leben', 1, 9) + schalter('schwimmen', e.schwimmen, 'Einer darf schwimmen') + schalter('bisEiner', e.bisEiner, 'Weiterspielen, bis nur einer übrig ist');
   if (GN.typ === 'tschigg') einst = schritt('leben', e.leben, 'Leben', 1, 9) + schritt('striche', e.striche <= 1 ? 'ohne' : e.striche, 'Striche bis verloren', 1, 5);
   if (GN.typ === 'molotow') einst = schritt('ziel', e.ziel, 'Verloren ab', 10, 500, 10);
-  if (GN.typ === 'schieber') einst = schritt('ziel', e.ziel, 'Ziel', 500, 5000, 500) + schalter('slalom', e.slalom, 'Slalom') + trumpfListe(e).map(([k, t]) => schritt('f.' + k, e.f[k] + '×', t, 1, 7)).join('');
+  if (GN.typ === 'schieber') einst = schritt('ziel', e.ziel, 'Ziel', 500, 5000, 500) + schalter('slalom', e.slalom, 'Slalom') + (e.slalom ? [...TRUMPF, ['slalom', 'Slalom']] : TRUMPF).map(([k, t]) => schritt('f.' + k, e.f[k] + '×', t, 1, 7)).join('');
   const nr = id => GN.spieler.indexOf(id);
   const teamTxt = GN.typ === 'schieber' && GN.spieler.length === 4 ? `<p class="hinweis">Team 1: <b>${esc(gName(GN.spieler[0]))} & ${esc(gName(GN.spieler[1]))}</b> · Team 2: <b>${esc(gName(GN.spieler[2]))} & ${esc(gName(GN.spieler[3]))}</b></p>` : GN.typ === 'schieber' ? '<p class="hinweis">Vier antippen: die ersten zwei sind Team 1, die nächsten zwei Team 2.</p>' : '';
   const box = S.sheet && S.sheet.dataset.typ === 'gneu' ? S.sheet.querySelector('.sheet') : sheet('', { typ: 'gneu' });
@@ -598,8 +599,8 @@ window.gamesKlick = function (a, el) {
     case 'g-mpzu': S.mp = null; render(); return true;
     case 'g-lk': if (g) { const p = el.dataset.p || S.mp; S.mp = null; liveDazu(g, { a: 'k', p, n: +el.dataset.n, ...(el.dataset.nu ? { nu: true } : {}) }); } return true;
     case 'g-lm': if (g) { const p = S.mp; S.mp = null; liveDazu(g, { a: 'm', p }); } return true;
-    case 'g-lw': if (g) liveDazu(g, { a: el.dataset.w, p: S.mp, n: +el.dataset.n, ...(el.dataset.d ? { d: true } : {}) }); return true;
-    case 'g-lv': if (g) liveDazu(g, { a: 'v', p: S.mp }); return true;
+    case 'g-lw': if (g) { const p = S.mp; S.mp = null; liveDazu(g, { a: el.dataset.w, p, n: +el.dataset.n, ...(el.dataset.d ? { d: true } : {}) }); } return true;
+    case 'g-lv': if (g) { const p = S.mp; S.mp = null; liveDazu(g, { a: 'v', p }); } return true;
     case 'g-lzurueck': if (g) liveZurueck(g); return true;
     case 'g-dazu': if (g) dazuSheet(g); return true;
     case 'g-dwer': GD.p = el.dataset.p; gdZeichnen(); return true;
