@@ -341,21 +341,21 @@ textarea.feld{resize:vertical;font-size:16px;line-height:1.4}
 .mp-extra b,.mp-extra small{display:block}.mp-extra b{font:800 23px/1 var(--kopf)}.mp-extra small{margin-top:2px;font-size:12px;color:#b9b4a6}
 .mp-zahlen .an,.mp-extra .an{background:var(--gelb);color:var(--grund)}.mp-extra .an small{color:inherit}
 /* Schieber */
-.tr-bild{object-fit:contain;fill:#1c1b18}
+.tr-bild{object-fit:contain;fill:var(--text)}
 .tw-gitter{flex:1 1 0;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
 .tw{position:relative;display:flex;flex-direction:column;min-height:0;background:#1a1916;border:3px solid transparent}
 .tw.an{border-color:var(--gelb)}.tw:active{border-color:var(--gelb)}
-.tw-karte{flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center;background:#fff;padding:10px}
+.tw-karte{flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center;padding:12px 10px 4px}
 .tw-karte .tr-bild{width:100%;height:100%;max-height:130px}
 .tw b{padding:8px 10px;font:800 25px/1 var(--kopf);text-transform:uppercase;text-align:left}
 .tw small{position:absolute;right:10px;bottom:9px;font:600 16px var(--mono);color:#d8d4c8}
 .g-voll .seg button{padding:13px 4px;letter-spacing:0;text-transform:none;font-size:14px}
 .g-lauf{display:flex;align-items:center;gap:12px;margin:12px 0 0;padding:10px;border:1px solid var(--linie)}
-.g-lauf .tr-bild{flex:none;width:46px;height:46px;padding:3px;background:#fff}
+.g-lauf .tr-bild{flex:none;width:46px;height:46px}
 .g-lauf div{flex:1;min-width:0}.g-lauf b{display:block;font:800 24px/1 var(--kopf);text-transform:uppercase}.g-lauf span{font-size:13px;color:#b9b4a6}
 .g-lauf button{padding:10px;font-size:14px;text-decoration:underline;text-underline-offset:3px}
 .g-sr{align-items:center}.g-sr>span{display:flex;align-items:center;gap:8px}
-.g-sr .tr-bild{flex:none;width:24px;height:24px;padding:2px;background:#fff}
+.g-sr .tr-bild{flex:none;width:24px;height:24px}
 /* Reihenfolge */
 .go{display:flex;gap:4px;margin-top:4px}
 .go-n{flex:1;display:flex;align-items:center;justify-content:space-between;min-height:46px;padding:4px 12px;border:2px solid var(--linie);text-align:left}
@@ -368,7 +368,7 @@ textarea.feld{resize:vertical;font-size:16px;line-height:1.4}
 .konfetti b{display:block;font:800 clamp(48px,15vw,92px)/.95 var(--kopf);text-transform:uppercase;color:var(--gelb)}
 .konfetti span{display:block;margin-top:10px;font:600 20px var(--fliess)}
 @media (orientation:landscape) and (max-height:560px){
-  .g-molotow>.g-geber,.g-molotow>.g-fakt,.g-molotow>.g-wartet{display:none}
+  .g-molotow>.g-fakt,.g-molotow>.g-wartet{display:none}
   .g-molotow .g-th{padding:6px 0}
   .g-molotow>.g-unten{overflow:auto;min-height:0;align-self:stretch;grid-row:3/span 2}
   .viele .g-th span:not(:first-child){writing-mode:initial;transform:none;height:auto;display:block;justify-self:stretch;min-width:0;padding:2px 0;font-size:15px}
@@ -378,5 +378,5 @@ textarea.feld{resize:vertical;font-size:16px;line-height:1.4}
   .mk-gitter.n5,.mk-gitter.n6,.mk-gitter.n9{grid-template-columns:repeat(3,1fr)}.mk-gitter.n10{grid-template-columns:repeat(5,1fr)}
   .mk-gitter .mk:last-child{grid-column:auto!important}
   .g-spiel.g-voll:has(.mp-zahlen){height:auto;min-height:100dvh;overflow:visible}.mp-zahlen{flex:none;grid-template-rows:repeat(3,48px)}
-  .tw-gitter{grid-template-columns:repeat(6,1fr);grid-template-rows:minmax(0,1fr)}.tw b{font-size:18px}.tw small{top:6px;bottom:auto;color:var(--tinte)}
+  .tw-gitter{grid-template-columns:repeat(6,1fr);grid-template-rows:minmax(0,1fr)}.tw b{font-size:18px}.tw small{top:6px;bottom:auto}
 }

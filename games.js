@@ -291,8 +291,7 @@ function molotowHtml(g, st) {
   const reihe = x => x.dazu ? `<div class="g-tr g-dazu"><span>+</span>${g.spieler.map(p => `<span>${p === x.dazu ? x.punkte : ''}</span>`).join('')}</div>`
     : `<div class="g-tr"><span>${++nr}</span>${g.spieler.map(p => `<span>${x.det[p] ? punkteHtml(x.det[p]) : ''}</span>`).join('')}</div>`;
   const nullen = Object.entries(st.nullen).sort((a, b) => b[1] - a[1]);
-  return `${st.fertig ? '' : geberHtml(g)}
-  <div class="g-tabelle ${g.spieler.length > 5 ? 'viele' : ''}" style="--n:${g.spieler.length}">
+  return `<div class="g-tabelle ${g.spieler.length > 5 ? 'viele' : ''}" style="--n:${g.spieler.length}">
     <div class="g-th"><span>#</span>${g.spieler.map(p => `<span class="${p === geber && !st.fertig ? 'geber' : ''}"><u>${esc(gName(p))}</u></span>`).join('')}</div>
     ${st.reihen.map(reihe).join('')}
     ${live ? `<div class="g-tr g-live"><span>${nr + 1}</span>${g.spieler.map(p => { const d = L.det[p]; return `<span>${d.k === null && !d.w && !d.h && !d.v ? '·' : punkteHtml(d)}</span>`; }).join('')}</div>` : ''}
@@ -311,7 +310,7 @@ function molotowRundeHtml(g, st) {
   const zurueck = `<button class="btn" data-a="g-lzurueck" data-id="${g.id}" ${log ? '' : 'disabled'}>Zurück</button>`;
   if (S.mp && L.det[S.mp]) {
     const p = S.mp, d = L.det[p], tw = (a, dd) => [...WEIS, 0].map(w => `<button data-a="g-lw" data-id="${g.id}" data-w="${a}" data-n="${w || 20}" ${dd ? 'data-d="1"' : ''}>${w ? '' : '<small>Stöck</small>'}${a === 'w' ? '+' : '−'}${(w || 20) / 10 * (dd ? 2 : 1)}</button>`);
-    return `<div class="wrap g-spiel g-voll">${rundeKopf(gName(p), p === geber ? 'teilt aus' : 'Runde ' + (st.runden.length + 1))}
+    return `<div class="wrap g-spiel g-voll">${rundeKopf(gName(p), 'Runde ' + (st.runden.length + 1))}
       <div class="mp-jetzt"><span>${punkteHtml(d)}</span><small>Total ${mz(st.tot[p])} → ${mz(st.tot[p] + punkteVon(d))}</small></div>
       <span class="lab">Tischweis · plus</span><div class="mp-weis plus">${tw('w').join('')}</div>
       <span class="lab">Tischweis andere Farbe · doppelt</span><div class="mp-weis plus fuenf">${tw('w', 1).slice(0, 5).join('')}</div>
@@ -325,7 +324,7 @@ function molotowRundeHtml(g, st) {
       <div class="g-fuss">${zurueck}<button class="btn gelb" data-a="g-mpzu">Fertig</button></div></div>`;
   }
   const R = L.rest, hinweis = !L.offen.length && !L.match && (L.summe < 15 || L.summe > 16) ? `Summe ist ${L.summe}, normal sind 15 oder 16` : '';
-  return `<div class="wrap g-spiel g-voll">${rundeKopf('Runde ' + (st.runden.length + 1), gName(geber) + ' teilt aus')}${wartetHtml(g)}
+  return `<div class="wrap g-spiel g-voll">${rundeKopf('Runde ' + (st.runden.length + 1), 'Molotow')}${wartetHtml(g)}
     <div class="mk-gitter n${n}">${g.spieler.map(p => { const d = L.det[p], leer = d.k === null && !d.w && !d.h && !d.v;
       return `<button class="mk ${p === geber ? 'geber' : ''} ${d.k !== null ? 'ok' : ''}" data-a="g-mp" data-p="${p}"><b>${esc(gName(p))}</b>
         <span class="mk-p">${leer ? '&nbsp;' : punkteHtml(d)}</span><small>Total ${mz(st.tot[p])}${leer ? '' : ` → ${mz(st.tot[p] + punkteVon(d))}`}</small></button>`; }).join('')}</div>
