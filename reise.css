@@ -343,6 +343,7 @@ textarea.feld{resize:vertical;font-size:16px;line-height:1.4}
 /* Schieber */
 .tr-bild{object-fit:contain;fill:var(--text)}
 .tw-gitter{flex:1 1 0;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.tw-gitter.mit-slalom{grid-template-rows:repeat(3,minmax(0,1fr)) minmax(0,.7fr)}.mit-slalom .tw:last-child{grid-column:1/-1}
 .tw{position:relative;display:flex;flex-direction:column;min-height:0;background:#1a1916;border:3px solid transparent}
 .tw.an{border-color:var(--gelb)}.tw:active{border-color:var(--gelb)}
 .tw-karte{flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center;padding:12px 10px 4px}
@@ -378,5 +379,5 @@ textarea.feld{resize:vertical;font-size:16px;line-height:1.4}
   .mk-gitter.n5,.mk-gitter.n6,.mk-gitter.n9{grid-template-columns:repeat(3,1fr)}.mk-gitter.n10{grid-template-columns:repeat(5,1fr)}
   .mk-gitter .mk:last-child{grid-column:auto!important}
   .g-spiel.g-voll:has(.mp-zahlen){height:auto;min-height:100dvh;overflow:visible}.mp-zahlen{flex:none;grid-template-rows:repeat(3,48px)}
-  .tw-gitter{grid-template-columns:repeat(6,1fr);grid-template-rows:minmax(0,1fr)}.tw b{font-size:18px}.tw small{top:6px;bottom:auto}
+  .tw-gitter{grid-template-columns:repeat(6,1fr);grid-template-rows:minmax(0,1fr)}.tw-gitter.mit-slalom{grid-template-columns:repeat(7,1fr);grid-template-rows:minmax(0,1fr)}.mit-slalom .tw:last-child{grid-column:auto}.tw b{font-size:18px}.tw small{top:6px;bottom:auto}
 }

@@ -13,15 +13,17 @@ const G_STD = {
   hose: { leben: 3, schwimmen: true, bisEiner: false },
   tschigg: { leben: 3, striche: 2 },
   molotow: { ziel: 100 },
-  schieber: { ziel: 2500, f: { rosen: 1, eicheln: 1, schellen: 2, schilten: 2, obenabe: 3, undenufe: 3 } }
+  schieber: { ziel: 2500, f: { rosen: 1, eicheln: 1, schellen: 2, schilten: 2, obenabe: 3, undenufe: 3, slalom: 3 }, slalom: false }
 };
 const G_MERK = typ => typ === 'schieber' ? 'pf_g2_schieber' : 'pf_g_' + typ;
 const TRUMPF = [['rosen', 'Rosen'], ['eicheln', 'Eicheln'], ['schellen', 'Schellen'], ['schilten', 'Schilten'], ['obenabe', 'Obenabe'], ['undenufe', 'Undenufe']];
+// Slalom (abwechselnd oben und unten) nur, wenn in den Einstellungen eingeschaltet
+const trumpfListe = einst => einst.slalom ? [...TRUMPF, ['slalom', 'Slalom']] : TRUMPF;
 // Bis 26.12.2026 hiess Rosen in der App fälschlich «Schaufeln»
-const trumpfName = t => t === 'schaufeln' ? 'Rosen' : TRUMPF.find(x => x[0] === t)?.[1] || '';
-const PFEIL = { obenabe: 'M0 9 L9 -1 H4 V-9 H-4 V-1 H-9Z', undenufe: 'M0 -9 L9 1 H4 V9 H-4 V1 H-9Z' };
+const trumpfName = t => t === 'schaufeln' ? 'Rosen' : trumpfListe({ slalom: true }).find(x => x[0] === t)?.[1] || '';
+const PFEIL = { obenabe: 'M0 9 L9 -1 H4 V-9 H-4 V-1 H-9Z', undenufe: 'M0 -9 L9 1 H4 V9 H-4 V1 H-9Z', slalom: 'M-5.5 9 L-.7 2 H-3.4 V-9 H-7.6 V2 H-10.3Z M5.5 -9 L10.3 -2 H7.6 V9 H3.4 V-2 H.7Z' };
 const trumpfBild = t => PFEIL[t] ? `<svg class="tr-bild" viewBox="-11 -11 22 22" aria-hidden="true"><path d="${PFEIL[t]}"/></svg>` : `<img class="tr-bild" src="img/jass/${t === 'schaufeln' ? 'rosen' : t}.webp?2" alt="">`;
-const fVon = g => ({ ...g.einst.f, rosen: g.einst.f.rosen ?? g.einst.f.schaufeln ?? 1 });
+const fVon = g => ({ ...g.einst.f, rosen: g.einst.f.rosen ?? g.einst.f.schaufeln ?? 1, slalom: g.einst.f.slalom ?? 3 });
 const WEIS = [20, 50, 100, 150, 200];
 const MATCH_MOLOTOW = -26;
 const spielVon = id => (S.spiele || []).find(g => g.id === id);
@@ -381,7 +383,7 @@ function schieberWahlHtml(g) {
   return `<div class="wrap g-spiel g-voll">${rundeKopf('Runde ' + (anzRunden(g) + 1), gName(geberVon(g)) + ' teilt aus')}
     <span class="lab">Wer sagt an?</span>
     <div class="seg">${[0, 1].map(i => `<button class="${team === i ? 'an' : ''}" data-a="g-ansage" data-t="${i}">${esc(teamName(g, i))}</button>`).join('')}</div>
-    <div class="tw-gitter">${TRUMPF.map(([k, t]) => `<button class="tw ${L.trumpf === k ? 'an' : ''}" data-a="g-trumpf" data-id="${g.id}" data-t="${k}" data-team="${team}"><span class="tw-karte">${trumpfBild(k)}</span><b>${t}</b><small>×${f[k]}</small></button>`).join('')}</div></div>`;
+    <div class="tw-gitter ${g.einst.slalom ? 'mit-slalom' : ''}">${trumpfListe(g.einst).map(([k, t]) => `<button class="tw ${L.trumpf === k ? 'an' : ''}" data-a="g-trumpf" data-id="${g.id}" data-t="${k}" data-team="${team}"><span class="tw-karte">${trumpfBild(k)}</span><b>${t}</b><small>×${f[k]}</small></button>`).join('')}</div></div>`;
 }
 
 /* ---------- Neues Spiel ---------- */
@@ -400,7 +402,7 @@ function gnZeichnen() {
   if (GN.typ === 'hose') einst = schritt('leben', e.leben, 'Leben', 1, 9) + schalter('schwimmen', e.schwimmen, 'Einer darf schwimmen') + schalter('bisEiner', e.bisEiner, 'Weiterspielen, bis nur einer übrig ist');
   if (GN.typ === 'tschigg') einst = schritt('leben', e.leben, 'Leben', 1, 9) + schritt('striche', e.striche <= 1 ? 'ohne' : e.striche, 'Striche bis verloren', 1, 5);
   if (GN.typ === 'molotow') einst = schritt('ziel', e.ziel, 'Verloren ab', 10, 500, 10);
-  if (GN.typ === 'schieber') einst = schritt('ziel', e.ziel, 'Ziel', 500, 5000, 500) + TRUMPF.map(([k, t]) => schritt('f.' + k, e.f[k] + '×', t, 1, 7)).join('');
+  if (GN.typ === 'schieber') einst = schritt('ziel', e.ziel, 'Ziel', 500, 5000, 500) + schalter('slalom', e.slalom, 'Slalom') + trumpfListe(e).map(([k, t]) => schritt('f.' + k, e.f[k] + '×', t, 1, 7)).join('');
   const nr = id => GN.spieler.indexOf(id);
   const teamTxt = GN.typ === 'schieber' && GN.spieler.length === 4 ? `<p class="hinweis">Team 1: <b>${esc(gName(GN.spieler[0]))} & ${esc(gName(GN.spieler[1]))}</b> · Team 2: <b>${esc(gName(GN.spieler[2]))} & ${esc(gName(GN.spieler[3]))}</b></p>` : GN.typ === 'schieber' ? '<p class="hinweis">Vier antippen: die ersten zwei sind Team 1, die nächsten zwei Team 2.</p>' : '';
   const box = S.sheet && S.sheet.dataset.typ === 'gneu' ? S.sheet.querySelector('.sheet') : sheet('', { typ: 'gneu' });
