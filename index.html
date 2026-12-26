@@ -435,6 +435,7 @@ function katZahl(kat){let a=0,b=0;for(const e of S.ein)if(e.kat===kat){a+=e.anza
 /* ---------- Ansichten ---------- */
 function render(){
   if(window.gWarte?.())return;
+  window.gWach?.();
   const app=$('#app');
   if(!S.code){document.documentElement.classList.remove('fest');app.innerHTML=startHtml();return}
   if(!S.info){app.innerHTML='<div class="laden">Trip wird geladen …</div>';return}

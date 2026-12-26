@@ -381,3 +381,22 @@ textarea.feld{resize:vertical;font-size:16px;line-height:1.4}
   .g-spiel.g-voll:has(.mp-zahlen){height:auto;min-height:100dvh;overflow:visible}.mp-zahlen{flex:none;grid-template-rows:repeat(3,48px)}
   .tw-gitter{grid-template-columns:repeat(6,1fr);grid-template-rows:minmax(0,1fr)}.tw-gitter.mit-slalom{grid-template-columns:repeat(8,1fr);grid-template-rows:minmax(0,1fr)}.tw b{font-size:18px}.tw small{top:6px;bottom:auto}
 }
+/* Runden korrigieren */
+button.g-tr,button.g-sr{width:100%;color:inherit}
+button.g-sr{text-align:left}
+button.g-tr:active,button.g-sr:active{background:#26241f}
+.g-tipp{margin:8px 0 0;font-size:13px;color:#aaa598}
+.mp-jetzt button{margin-left:auto;margin-right:14px;font-size:14px;text-decoration:underline;text-underline-offset:3px;color:var(--text)}
+.k-trumpf{display:grid;grid-template-columns:repeat(auto-fit,minmax(74px,1fr));gap:5px;margin-top:6px}
+.k-trumpf button{padding:8px 2px 7px;background:#1f1e1a;border:2px solid transparent}
+.k-trumpf .an{border-color:var(--gelb)}
+.k-trumpf .tr-bild{display:block;width:32px;height:32px;margin:0 auto 4px}
+.k-trumpf small{font-size:12px}
+@media (orientation:landscape) and (max-height:560px){.g-molotow>.g-tipp{display:none}}
+/* Knöpfe unter dem Spiel in einer Reihe, Seltenes unter «Mehr» */
+.g-unten{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:6px}
+.g-unten .g-undo{grid-column:1/-1;margin:0}
+.g-unten .btn.leise{margin:0;padding:15px 4px;font-size:14px;letter-spacing:0;color:#c9c4b6}
+.g-hose .g-unten,.g-tschigg .g-unten{grid-template-columns:1fr 1fr}
+.g-stat em{display:inline-block;margin-right:14px;font-style:normal;font-weight:500}
+.g-stat .erst{color:var(--gelb);font-weight:700}

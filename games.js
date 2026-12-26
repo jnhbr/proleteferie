@@ -34,7 +34,13 @@ const mz = n => (n < 0 ? '−' : '') + Math.abs(n);
 const FW = () => firebase.firestore.FieldValue;
 
 /* ---------- Zustand aus den Zügen ---------- */
+// Korrektur einer alten Runde = eigener Zug {korr: Schlüssel, neu: {…}}, der letzte gilt; «zurück» nimmt sie wieder weg
+const zugKey = z => (z.id || '') + '-' + z.zeit;
 function zuegeVon(g) {
+  const roh = zuegeRoh(g), neu = {}; roh.forEach(z => { if (z.korr) neu[z.korr] = z.neu; });
+  return roh.filter(z => !z.korr).map(z => neu[zugKey(z)] ? { ...z, ...neu[zugKey(z)], korrigiert: true } : z);
+}
+function zuegeRoh(g) {
   const da = new Set();
   return (g.zuege || []).filter(z => { if (!z.id) return true; if (da.has(z.id)) return false; da.add(z.id); return true; });
 }
@@ -85,7 +91,7 @@ function molotowZustand(g) {
     else if (z.det) {
       const r = molotowPunkte(z);
       for (const p in r) { tot[p] = (tot[p] || 0) + r[p]; if (z.det[p].nu) nullen[p] = (nullen[p] || 0) + 1; if (z.det[p].h) hand[p] = (hand[p] || 0) + z.det[p].h; }
-      reihen.push({ det: z.det, r });
+      reihen.push({ det: z.det, r, key: zugKey(z), korrigiert: z.korrigiert });
     }
   }
   const max = Math.max(...Object.values(tot)), min = Math.min(...Object.values(tot));
@@ -101,7 +107,7 @@ function schieberZustand(g) {
     if (!z.pkt) continue;
     const m = f[z.trumpf] || 1, r = [0, 1].map(i => ((z.pkt[i] || 0) + (z.weis?.[i] || 0)) * m);
     [0, 1].forEach(i => hand[i] += z.weis?.[i] || 0);
-    runden.push({ ...z, m, r }); tot[0] += r[0]; tot[1] += r[1];
+    runden.push({ ...z, m, r, key: zugKey(z) }); tot[0] += r[0]; tot[1] += r[1];
   }
   const z = g.einst.ziel, sieg = tot[0] >= z || tot[1] >= z ? (tot[0] >= tot[1] ? 0 : 1) : null;
   const ende = zuegeVon(g).some(x => x.ende);
@@ -170,7 +176,7 @@ function zugDazu(g, z) {
   if (upd.status === 'fertig' && g.status !== 'fertig') navigator.vibrate?.([30, 60, 30]);
 }
 function zugZurueck(g) {
-  const z = zuegeVon(g).pop(); if (!z) return;
+  const z = zuegeRoh(g).pop(); if (!z) return;
   const weg = (g.zuege || []).filter(x => x === z || (z.id && x.id === z.id));
   const neu = { ...g, zuege: (g.zuege || []).filter(x => !weg.includes(x)) }; if (z.dazu) neu.spieler = g.spieler.filter(p => p !== z.dazu);
   const upd = statusUpd(neu); if (z.id) ausgangWeg('z' + g.id + z.id);
@@ -198,24 +204,30 @@ function liveZurueck(g) {
   spielRef(g.id).update({ 'live.log': FW().arrayRemove(e) }).catch(fehler);
   lokal(g.id, { live: { ...l, log: l.log.filter(x => x !== e) } });
 }
-function molotowLive(g) {
-  const det = {}; let match = null;
-  g.spieler.forEach(p => det[p] = { k: null, w: 0, h: 0, v: 0 });
-  for (const e of liveVon(g)?.log || []) {
+const molotowLive = g => molotowStand(g.spieler, liveVon(g)?.log || []);
+function molotowStand(spieler, log, basis) {
+  const det = {}; let match = basis ? spieler.find(p => basis[p].m) || null : null; const warMatch = !!match;
+  spieler.forEach(p => { const b = basis?.[p]; det[p] = { k: b && !warMatch ? b.k || 0 : null, w: b?.w || 0, h: b?.h || 0, v: b?.v || 0, nu: !!b?.nu && !warMatch }; });
+  for (const e of log) {
     const d = det[e.p]; if (!d) continue;
     if (e.a === 'k') { d.k = e.n; d.nu = !!e.nu; match = null; }
     else if (e.a === 'm') match = e.p;
     else if (e.a === 'w') d.w += e.n * (e.d ? 2 : 1);
     else if (e.a === 'h') d.h += e.n;
     else if (e.a === 'v') d.v++;
+    else if (e.a === 'w0') d.w = d.h = d.v = 0;
   }
-  if (match) g.spieler.forEach(p => { det[p].k = p === match ? MATCH_MOLOTOW : 0; det[p].nu = false; if (p === match) det[p].m = true; });
-  const offen = g.spieler.filter(p => det[p].k === null), summe = g.spieler.reduce((a, p) => a + (det[p].k || 0), 0);
+  if (match) spieler.forEach(p => { det[p].k = p === match ? MATCH_MOLOTOW : 0; det[p].nu = false; if (p === match) det[p].m = true; });
+  const offen = spieler.filter(p => det[p].k === null), summe = spieler.reduce((a, p) => a + (det[p].k || 0), 0);
   let rest = null;
   // Nur noch jemand ohne Punkte: 157 geteilt durch 10 ist 15 oder 16, je nachdem wie gerundet wurde
   if (!match && offen.length === 1) { const w = [15 - summe, 16 - summe].filter(n => n >= 0); rest = { p: offen[0], w: w.length ? w : [0] }; }
-  return { det, match, offen, summe, rest };
+  // Gehen die Punkte schon auf (15 oder mehr), hatten alle ohne Eingabe wirklich null
+  const nullen = !match && summe >= 15 ? offen : [];
+  return { det, match, offen, summe, rest, nullen, fehlt: nullen.length ? 0 : offen.length };
 }
+// Marke der offenen Ansicht: Runde, im Schieber dazu die letzte Trumpfwahl
+const rundeMarke = g => rundenId(g) + '|' + (g.typ === 'schieber' ? (liveVon(g)?.log || []).filter(e => e.a === 't').pop()?.i || '' : '');
 function schieberLive(g) {
   const o = { trumpf: null, ansage: null, weis: [0, 0] };
   for (const e of liveVon(g)?.log || []) {
@@ -245,6 +257,9 @@ RV.spiel = function () {
   if (!g) { S.ansicht = 'games'; return RV.games(); }
   const st = zustand(g), T = G_TYP[g.typ];
   if (st.fertig) { S.runde = false; S.wahl = false; S.mp = null; }
+  // Ein anderes Handy hat gespeichert oder den Trumpf gewählt: diese Ansicht springt mit
+  if ((S.runde || S.wahl) && S.rid !== rundeMarke(g)) { const nur = S.wahl && String(S.rid).split('|')[0] === rundenId(g); S.runde = S.wahl = false; S.mp = null; S.ansage = null; setTimeout(() => toast(nur ? 'Trumpf ist gewählt' : 'Runde ist gespeichert'), 0); }
+  if (g.typ === 'molotow' && S.edit) return molotowRundeHtml(g, st);
   if (g.typ === 'molotow' && S.runde) return molotowRundeHtml(g, st);
   if (g.typ === 'schieber' && S.wahl) return schieberWahlHtml(g);
   const inhalt = { hose: hoseHtml, tschigg: tschiggHtml, molotow: molotowHtml, schieber: schieberHtml }[g.typ](g, st);
@@ -256,12 +271,13 @@ RV.spiel = function () {
   return `<div class="wrap g-spiel g-${g.typ}">${rKopf(T.n, 'Games', 'games')}
     ${wartetHtml(g)}${ende}${inhalt}
     <div class="g-unten">
-      <button class="btn g-undo" data-a="g-undo" data-id="${g.id}" ${(g.zuege || []).length ? '' : 'disabled'}>${jass ? 'Letzte Runde zurück' : 'Rückgängig'}</button>
+      <button class="btn g-undo" data-a="g-undo" data-id="${g.id}" ${(g.zuege || []).length ? '' : 'disabled'}>${rueckText(g, jass)}</button>
       ${!st.fertig && !T.max ? leise('g-dazu', 'Mitspieler dazu') : ''}
-      ${!st.fertig && jass ? leise('g-reihe', g.typ === 'molotow' ? 'Reihenfolge / Austeilen' : 'Austeilen ändern') + leise('g-beenden', 'Spiel jetzt beenden') : ''}
-      ${leise('g-einst', 'Einstellungen')}${leise('g-weg', 'Spiel löschen', 'warn')}
+      ${!st.fertig && jass ? leise('g-reihe', g.typ === 'molotow' ? 'Reihenfolge' : 'Austeilen ändern') : ''}
+      ${leise('g-mehr', 'Mehr …')}
     </div></div>`;
 };
+const rueckText = (g, jass) => { const z = zuegeRoh(g).pop(); return z?.korr ? 'Korrektur zurück' : z?.dazu ? 'Einstieg zurück' : z?.ende ? 'Weiterspielen' : jass ? 'Letzte Runde zurück' : 'Rückgängig'; };
 // Erst zeigen, wenn etwas länger als 3 Sekunden hängt
 const wartetHtml = g => ausgang().some(x => x.spiel === g.id && Date.now() - x.zeit > 3000) ? '<p class="g-wartet">Auf diesem Handy gesichert, wird übertragen, sobald das Netz da ist.</p>' : '';
 const geberHtml = g => `<button class="g-geber" data-a="g-reihe" data-id="${g.id}"><span>Austeilen</span><b>${esc(gName(geberVon(g)))}</b></button>`;
@@ -292,7 +308,7 @@ function molotowHtml(g, st) {
   const live = !st.fertig && liveVon(g), L = live && molotowLive(g), geber = geberVon(g), hand = meiste(st.hand, gName);
   let nr = 0;
   const reihe = x => x.dazu ? `<div class="g-tr g-dazu"><span>+</span>${g.spieler.map(p => `<span>${p === x.dazu ? x.punkte : ''}</span>`).join('')}</div>`
-    : `<div class="g-tr"><span>${++nr}</span>${g.spieler.map(p => `<span>${x.det[p] ? punkteHtml(x.det[p]) : ''}</span>`).join('')}</div>`;
+    : `<button class="g-tr" data-a="g-korr" data-id="${g.id}" data-key="${x.key}" data-nr="${nr + 1}" aria-label="Runde ${nr + 1} korrigieren"><span>${++nr}${x.korrigiert ? '*' : ''}</span>${g.spieler.map(p => `<span>${x.det[p] ? punkteHtml(x.det[p]) : ''}</span>`).join('')}</button>`;
   const nullen = Object.entries(st.nullen).sort((a, b) => b[1] - a[1]);
   return `<div class="g-tabelle ${g.spieler.length > 5 ? 'viele' : ''}" style="--n:${g.spieler.length}">
     <div class="g-th"><span>#</span>${g.spieler.map(p => `<span class="${p === geber && !st.fertig ? 'geber' : ''}"><u>${esc(gName(p))}</u></span>`).join('')}</div>
@@ -301,6 +317,7 @@ function molotowHtml(g, st) {
     <div class="g-tr g-tot"><span>Σ</span>${g.spieler.map(p => `<span class="${st.tot[p] === max && max > 0 ? 'heiss' : ''} ${st.tot[p] === min && st.runden.length ? 'kuehl' : ''}">${mz(st.tot[p])}</span>`).join('')}</div>
     <div class="g-tr g-rest"><span></span>${g.spieler.map(p => `<span>${Math.max(0, ziel - st.tot[p])} bis ${ziel}</span>`).join('')}</div>
   </div>
+  ${st.runden.length ? `<p class="g-tipp">Runde antippen, um sie zu korrigieren.${st.runden.some(x => x.korrigiert) ? ' * = korrigiert' : ''}</p>` : ''}
   ${st.fertig ? '' : `<button class="btn gelb" data-a="g-runde" data-id="${g.id}">${live ? `Runde ${nr + 1} läuft: öffnen` : 'Neue Runde'}</button>`}
   ${hand || nullen.length ? `<div class="g-fakt">${hand ? `<div><span>Am meisten von der Hand gewiesen</span><b>${esc(hand.wer)} · ${hand.m} Punkte</b></div>` : ''}
     ${nullen.length ? `<div><span>Nullrunden</span><b>${nullen.map(([p, n]) => `${esc(gName(p))} ${n}`).join(' · ')}</b></div>` : ''}</div>` : ''}`;
@@ -309,12 +326,13 @@ const rundeKopf = (titel, unter) => `<header class="kopf r-kopf"><button class="
   <div class="trip"><span class="ueber">${esc(unter)}</span><span class="tname ohne">${esc(titel)}</span></div></header>`;
 /* Laufende Runde: Namenskacheln füllen den Bildschirm, Antippen öffnet die Auswahl der Person */
 function molotowRundeHtml(g, st) {
-  const L = molotowLive(g), geber = geberVon(g), n = g.spieler.length, log = liveVon(g)?.log.length;
+  const E = S.edit, wer = E ? E.spieler : g.spieler, L = E ? molotowStand(wer, E.log, E.basis) : molotowLive(g), geber = E ? null : geberVon(g), n = wer.length, log = E ? E.log.length : liveVon(g)?.log.length;
+  const titel = E ? `Runde ${E.nr} korrigieren` : 'Runde ' + (st.runden.length + 1), tot = p => st.tot[p] - (E ? punkteVon(E.basis[p]) : 0) + punkteVon(L.det[p]), total = (p, leer) => `Total ${mz(st.tot[p])}${leer || (E && tot(p) === st.tot[p]) ? '' : ` → ${mz(tot(p))}`}`;
   const zurueck = `<button class="btn" data-a="g-lzurueck" data-id="${g.id}" ${log ? '' : 'disabled'}>Zurück</button>`;
   if (S.mp && L.det[S.mp]) {
     const p = S.mp, d = L.det[p], tw = (a, dd) => [...WEIS, 0].map(w => `<button data-a="g-lw" data-id="${g.id}" data-w="${a}" data-n="${w || 20}" ${dd ? 'data-d="1"' : ''}>${w ? '' : '<small>Stöck</small>'}${a === 'w' ? '+' : '−'}${(w || 20) / 10 * (dd ? 2 : 1)}</button>`);
-    return `<div class="wrap g-spiel g-voll">${rundeKopf(gName(p), 'Runde ' + (st.runden.length + 1))}
-      <div class="mp-jetzt"><span>${punkteHtml(d)}</span><small>Total ${mz(st.tot[p])} → ${mz(st.tot[p] + punkteVon(d))}</small></div>
+    return `<div class="wrap g-spiel g-voll">${rundeKopf(gName(p), titel)}
+      <div class="mp-jetzt"><span>${punkteHtml(d)}</span>${d.w || d.h || d.v ? `<button data-a="g-lw0" data-id="${g.id}">Weis löschen</button>` : ''}<small>${total(p)}</small></div>
       <span class="lab">Tischweis · plus</span><div class="mp-weis plus">${tw('w').join('')}</div>
       <span class="lab">Tischweis andere Farbe · doppelt</span><div class="mp-weis plus fuenf">${tw('w', 1).slice(0, 5).join('')}</div>
       <span class="lab">Handweis · minus</span><div class="mp-weis minus">${tw('h').join('')}</div>
@@ -326,16 +344,16 @@ function molotowRundeHtml(g, st) {
         <button data-a="g-lv" data-id="${g.id}"><b>+1</b><small>Vorgworfe</small></button></div>
       <div class="g-fuss">${zurueck}<button class="btn gelb" data-a="g-mpzu">Zu den Namen</button></div></div>`;
   }
-  const R = L.rest, hinweis = !L.offen.length && !L.match && (L.summe < 15 || L.summe > 16) ? `Summe ist ${L.summe}, normal sind 15 oder 16` : '';
-  return `<div class="wrap g-spiel g-voll">${rundeKopf('Runde ' + (st.runden.length + 1), 'Molotow')}${wartetHtml(g)}
-    <div class="mk-gitter n${n}">${g.spieler.map(p => { const d = L.det[p], leer = d.k === null && !d.w && !d.h && !d.v;
+  const R = L.rest, hinweis = !L.fehlt && !L.match && (L.summe < 15 || L.summe > 16) ? `Summe ist ${L.summe}, normal sind 15 oder 16` : L.nullen.length ? `Geht auf. Ohne Eingabe wirklich null: ${L.nullen.map(gName).join(', ')}` : '';
+  return `<div class="wrap g-spiel g-voll">${rundeKopf(titel, 'Molotow')}${wartetHtml(g)}
+    <div class="mk-gitter n${n}">${wer.map(p => { const d = L.det[p], leer = d.k === null && !d.w && !d.h && !d.v;
       return `<button class="mk ${p === geber ? 'geber' : ''} ${d.k !== null ? 'ok' : ''}" data-a="g-mp" data-p="${p}"><b>${esc(gName(p))}</b>
-        <span class="mk-p">${leer ? '&nbsp;' : punkteHtml(d)}</span><small>Total ${mz(st.tot[p])}${leer ? '' : ` → ${mz(st.tot[p] + punkteVon(d))}`}</small></button>`; }).join('')}</div>
+        <span class="mk-p">${leer ? '&nbsp;' : punkteHtml(d)}</span><small>${total(p, leer)}</small></button>`; }).join('')}</div>
     ${R ? `<div class="mk-rest"><span>Rest für <b>${esc(gName(R.p))}</b></span>${R.w.map(k => {
       const wort = R.w.length < 2 ? '' : k === R.w[0] ? 'abgerundet' : 'aufgerundet';
       return `<button data-a="g-lk" data-id="${g.id}" data-p="${R.p}" data-n="${k}"><b>${k}</b><small>${k === 0 ? 'abgerundet' : wort}</small></button>${k === 0 ? `<button data-a="g-lk" data-id="${g.id}" data-p="${R.p}" data-n="0" data-nu="1"><b>Null</b><small>wirklich 0</small></button>` : ''}`; }).join('')}</div>` : ''}
-    ${hinweis ? `<p class="g-wartet">${hinweis}</p>` : ''}
-    <div class="g-fuss">${zurueck}<button class="btn gelb" data-a="g-rundeok" data-id="${g.id}" ${L.offen.length ? 'disabled' : ''}>${L.offen.length ? `Noch ${L.offen.length} offen` : 'Speichern'}</button></div></div>`;
+    ${hinweis ? `<p class="g-wartet">${esc(hinweis)}</p>` : ''}
+    <div class="g-fuss">${zurueck}<button class="btn gelb" data-a="g-rundeok" data-id="${g.id}" ${L.fehlt || (E && !log) ? 'disabled' : ''}>${L.fehlt ? `Noch ${L.fehlt} offen` : E ? 'Korrektur speichern' : 'Speichern'}</button></div></div>`;
 }
 /* Jasstafel: oben 100er-Striche, Diagonale 50er-Kreuze, unten 20er-Striche, Rest als Zahl */
 function kreide(seed) { let s = seed * 9301 + 49297; return () => { s = (s * 9301 + 49297) % 233280; return s / 233280 - .5; }; }
@@ -368,14 +386,14 @@ const schieberTafel = (g, st) => `<div class="g-rahmen"><svg class="g-tafel" vie
 function schieberHtml(g, st) {
   const tn = i => teamName(g, i), ziel = g.einst.ziel, L = schieberLive(g), hand = meiste(st.hand, i => tn(+i));
   const art = r => r.konter ? ' · Kontermatch' : r.match != null ? ' · Match' : '';
-  const letzte = st.runden.slice(-6).reverse().map(r => `<div class="g-sr"><span>${trumpfBild(r.trumpf)}${esc(trumpfName(r.trumpf))} ×${r.m}${art(r)}</span><b>${r.r[0]}</b><b>${r.r[1]}</b></div>`).join('');
+  const letzte = st.runden.map((r, i) => `<button class="g-sr" data-a="g-korr" data-id="${g.id}" data-key="${r.key}" data-nr="${i + 1}"><span>${trumpfBild(r.trumpf)}${esc(trumpfName(r.trumpf))} ×${r.m}${art(r)}${r.korrigiert ? ' *' : ''}</span><b>${r.r[0]}</b><b>${r.r[1]}</b></button>`).reverse().join('');
   const lauf = st.fertig ? '' : L.trumpf ? `<div class="g-lauf">${trumpfBild(L.trumpf)}<div><b>${trumpfName(L.trumpf)} ×${fVon(g)[L.trumpf]}</b><span>angesagt von ${esc(tn(L.ansage))}</span></div><button data-a="g-wahl" data-id="${g.id}">Ändern</button></div>
     <button class="btn gelb" data-a="g-runde" data-id="${g.id}">Weis und Punkte eintragen</button>` : `<button class="btn gelb" data-a="g-wahl" data-id="${g.id}">Neue Runde: Trumpf wählen</button>`;
   return `${st.fertig ? '' : geberHtml(g)}${schieberTafel(g, st)}
   <div class="g-stand"><div><span>${esc(tn(0))}</span><b>${st.tot[0]}</b><small>noch ${Math.max(0, ziel - st.tot[0])}</small></div><div><span>${esc(tn(1))}</span><b>${st.tot[1]}</b><small>noch ${Math.max(0, ziel - st.tot[1])}</small></div></div>
   ${lauf}
   ${hand ? `<div class="g-fakt"><div><span>Am meisten gewiesen</span><b>${esc(hand.wer)} · ${hand.m} Punkte</b></div></div>` : ''}
-  ${letzte ? `<div class="abschnitt">Letzte Runden</div><div class="g-sr g-sr-kopf"><span>Trumpf</span><b>${esc(teamsVon(g)[0].map(p => initialen(gName(p))).join('/'))}</b><b>${esc(teamsVon(g)[1].map(p => initialen(gName(p))).join('/'))}</b></div>${letzte}` : ''}`;
+  ${letzte ? `<div class="abschnitt">Runden</div><p class="g-tipp">Runde antippen, um sie zu korrigieren.</p><div class="g-sr g-sr-kopf"><span>Trumpf</span><b>${esc(teamsVon(g)[0].map(p => initialen(gName(p))).join('/'))}</b><b>${esc(teamsVon(g)[1].map(p => initialen(gName(p))).join('/'))}</b></div>${letzte}` : ''}`;
 }
 // Ansagen darf, wer nach dem Geber sitzt (geschoben wird im gleichen Team)
 function ansageTeam(g) { const s = sitz(g), v = s[(s.indexOf(geberVon(g)) + 1) % 4]; return teamsVon(g)[0].includes(v) ? 0 : 1; }
@@ -423,9 +441,14 @@ function spielStarten() {
   const ref = fb.db.collection(`${pfad()}/spiele`).doc();
   ref.set(doc).catch(fehler);
   S.spiele = [{ id: ref.id, ...doc }, ...(S.spiele || [])];
-  schliesse(); spielOeffnen(ref.id); if (GN.typ === 'schieber') { S.wahl = true; render(); }
+  schliesse(); spielOeffnen(ref.id); if (GN.typ === 'schieber') { S.wahl = true; S.rid = rundeMarke(spielVon(ref.id)); render(); }
 }
-function spielOeffnen(id) { S.spielId = id; S.ansicht = 'spiel'; S.runde = false; S.wahl = false; S.mp = null; S.ansage = null; render(); scrollTo(0, 0); }
+function spielOeffnen(id) { S.spielId = id; S.ansicht = 'spiel'; S.runde = false; S.wahl = false; S.mp = null; S.ansage = null; S.edit = null; render(); scrollTo(0, 0); }
+
+function mehrSheet(g) {
+  const jass = g.typ === 'molotow' || g.typ === 'schieber', k = (a, t, w = '') => `<button class="btn ${w}" data-a="${a}" data-id="${g.id}">${t}</button>`;
+  sheet(`${kopfS(G_TYP[g.typ].n)}${k('g-einst', 'Einstellungen')}${jass && g.status === 'laeuft' ? k('g-beenden', 'Spiel jetzt beenden') : ''}${k('g-weg', 'Spiel löschen', 'warn')}`, { typ: 'gmehr' });
+}
 
 /* ---------- Mitspieler dazu, Reihenfolge ---------- */
 let GD = null;
@@ -460,20 +483,23 @@ function goZeichnen() {
 
 /* ---------- Schieber: Punkte eintragen (Weis läuft live im Log der Runde) ---------- */
 let GR = null;
-function rundeSheet(g) { GR = { id: g.id, team: 0, pkt: '', match: null }; grZeichnen(); }
+function rundeSheet(g) { GR = { id: g.id, rid: rundenId(g), team: 0, pkt: '', match: null }; grZeichnen(); }
 function grPunkte() {
   if (GR.match != null) return GR.match === 0 ? [257, 0] : [0, 257];
   if (GR.pkt === '') return [null, null];
   const v = Math.min(157, zahl(GR.pkt)); return GR.team === 0 ? [v, 157 - v] : [157 - v, v];
 }
-function grVorschau(g) { const L = schieberLive(g), pk = grPunkte(), m = fVon(g)[L.trumpf] || 1; return [0, 1].map(i => pk[i] == null ? '–' : (pk[i] + L.weis[i]) * m); }
+function grVorschau(g) { const L = GR.edit || schieberLive(g), pk = grPunkte(), m = fVon(g)[L.trumpf] || 1; return [0, 1].map(i => pk[i] == null ? '–' : (pk[i] + L.weis[i]) * m); }
 function grZeichnen() {
   const g = spielVon(GR.id); if (!g) return;
   const box = S.sheet && S.sheet.dataset.typ === 'grunde' ? S.sheet.querySelector('.sheet') : sheet('', { typ: 'grunde' });
   const fokus = document.activeElement?.id, pos = document.activeElement?.selectionStart;
-  const L = schieberLive(g), tn = i => esc(teamName(g, i)), v = grVorschau(g), konter = GR.match != null && GR.match !== L.ansage;
-  const h = `${kopfS('Weis und Punkte')}
-    <div class="g-lauf">${trumpfBild(L.trumpf)}<div><b>${trumpfName(L.trumpf)} ×${fVon(g)[L.trumpf]}</b><span>angesagt von ${tn(L.ansage)}</span></div></div>
+  const E = GR.edit, L = E || schieberLive(g), tn = i => esc(teamName(g, i)), v = grVorschau(g), konter = GR.match != null && L.ansage != null && GR.match !== L.ansage;
+  const kopf = E ? `<div class="k-trumpf">${trumpfListe({ slalom: g.einst.slalom || /^slalom/.test(E.trumpf) }).map(([k, t]) => `<button class="${E.trumpf === k || (k === 'rosen' && E.trumpf === 'schaufeln') ? 'an' : ''}" data-a="g-ktrumpf" data-t="${k}">${trumpfBild(k)}<small>${t}</small></button>`).join('')}</div>
+    <span class="lab">Wer hat angesagt?</span><div class="seg">${[0, 1].map(i => `<button class="${E.ansage === i ? 'an' : ''}" data-a="g-kansage" data-t="${i}">${tn(i)}</button>`).join('')}</div>`
+    : `<div class="g-lauf">${trumpfBild(L.trumpf)}<div><b>${trumpfName(L.trumpf)} ×${fVon(g)[L.trumpf]}</b><span>angesagt von ${tn(L.ansage)}</span></div></div>`;
+  const h = `${kopfS(E ? `Runde ${E.nr} korrigieren` : 'Weis und Punkte')}
+    ${kopf}
     ${[0, 1].map(i => `<div class="g-weis"><span>Weis / Stöck ${tn(i)}${L.weis[i] ? ` <b>${L.weis[i]}</b> <button data-a="g-sweis0" data-i="${i}" aria-label="Weis zurücksetzen">×</button>` : ''}</span>
       ${WEIS.map(w => `<button data-a="g-sweis" data-i="${i}" data-w="${w}">+${w}</button>`).join('')}<button data-a="g-sweis" data-i="${i}" data-w="20">Stöck</button></div>`).join('')}
     <span class="lab">Punkte von</span>
@@ -481,20 +507,31 @@ function grZeichnen() {
     <div class="reihe"><input class="feld" id="gs-pkt" inputmode="numeric" placeholder="0–157" value="${esc(GR.pkt)}" ${GR.match != null ? 'disabled' : ''}><button class="chip ${GR.match != null ? 'an' : ''}" data-a="g-match">${konter ? 'Kontermatch' : 'Match'}</button></div>
     <p class="hinweis">Das andere Team bekommt automatisch den Rest auf 157. Match = 257.</p>
     <div class="g-vorschau">${[0, 1].map(i => `<div><span>${tn(i)}</span><b id="gs-v${i}">${v[i]}</b></div>`).join('')}</div>
-    <button class="btn gelb" data-a="g-rundeok" data-id="${g.id}">Runde speichern</button>`;
+    <button class="btn gelb" data-a="g-rundeok" data-id="${g.id}">${E ? 'Korrektur speichern' : 'Runde speichern'}</button>`;
   if (GR.h === h && box.firstChild) return; GR.h = h; box.innerHTML = h;
   if (fokus) { const el = document.getElementById(fokus); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) {} } }
+}
+// Tipp in der Kachelansicht: live für alle, in einer Korrektur nur auf diesem Handy bis zum Speichern
+function tipp(g, e) { if (S.edit) { S.edit.log.push(e); render(); } else liveDazu(g, e); }
+function korrStart(g, key, nr) {
+  const z = zuegeVon(g).find(x => zugKey(x) === key); if (!z) return;
+  if (g.typ === 'molotow') { S.edit = { key, nr, basis: z.det, spieler: g.spieler.filter(p => z.det[p]), log: [] }; S.mp = null; render(); scrollTo(0, 0); return; }
+  GR = { id: g.id, team: z.match ?? 0, pkt: z.match != null ? '' : String(z.pkt[0]), match: z.match ?? null, edit: { key, nr, trumpf: z.trumpf, ansage: z.ansage ?? null, weis: [...(z.weis || [0, 0])] } };
+  grZeichnen();
 }
 function rundeSpeichern(g) {
   if (!g) return;
   if (g.typ === 'molotow') {
-    const L = molotowLive(g); if (L.offen.length) return toast('Es fehlen noch Punkte');
-    const det = {}; g.spieler.forEach(p => { const d = L.det[p]; det[p] = { k: d.k, w: d.w, h: d.h, v: d.v, ...(d.nu ? { nu: true } : {}), ...(d.m ? { m: true } : {}) }; });
+    const E = S.edit, wer = E ? E.spieler : g.spieler, L = E ? molotowStand(wer, E.log, E.basis) : molotowLive(g); if (L.fehlt) return toast('Es fehlen noch Punkte');
+    L.nullen.forEach(p => { L.det[p].k = 0; L.det[p].nu = true; });
+    const det = {}; wer.forEach(p => { const d = L.det[p]; det[p] = { k: d.k, w: d.w, h: d.h, v: d.v, ...(d.nu ? { nu: true } : {}), ...(d.m ? { m: true } : {}) }; });
+    if (E) { S.edit = null; S.mp = null; zugDazu(g, { korr: E.key, neu: { det } }); return toast(`Runde ${E.nr} korrigiert`); }
     S.runde = false; S.mp = null; zugDazu(g, { id: rundenId(g), det }); scrollTo(0, 0);
   } else {
-    const L = schieberLive(g), pkt = grPunkte(); if (!L.trumpf) return toast('Welcher Trumpf?');
+    const E = GR.edit, L = E || schieberLive(g), pkt = grPunkte(); if (!L.trumpf) return toast('Welcher Trumpf?');
     if (pkt[0] == null) return toast('Wie viele Punkte?');
     const match = GR.match; schliesse(); GR = null; S.ansage = null;
+    if (E) { zugDazu(g, { korr: E.key, neu: { trumpf: E.trumpf, ansage: E.ansage, pkt: pkt.map(Math.round), weis: E.weis, match, konter: match != null && E.ansage != null && match !== E.ansage } }); return toast(`Runde ${E.nr} korrigiert`); }
     zugDazu(g, { id: rundenId(g), trumpf: L.trumpf, ansage: L.ansage, pkt: pkt.map(Math.round), weis: L.weis, match, ...(match != null && match !== L.ansage ? { konter: true } : {}) });
   }
   toast('Runde gespeichert');
@@ -528,6 +565,22 @@ function konfetti(titel, unter) {
   })(start);
 }
 
+/* ---------- Bildschirm wach halten, solange ein laufendes Spiel offen ist (höchstens 30 Min. ohne Bewegung) ---------- */
+let wach = null, wachLaeuft = false, wachSeit = Date.now(), wachStand = 0;
+async function wachHalten() {
+  const g = S.ansicht === 'spiel' && spielVon(S.spielId); if (g && g.geaendert !== wachStand) { wachStand = g.geaendert; wachSeit = Date.now(); }
+  const soll = !!g && g.status === 'laeuft' && !document.hidden && Date.now() - wachSeit < 30 * 60e3;
+  if (!soll) { const w = wach; wach = null; w?.release().catch(() => {}); return; }
+  if (wach || wachLaeuft || !navigator.wakeLock) return;
+  wachLaeuft = true;
+  try { const w = await navigator.wakeLock.request('screen'); wach = w; w.addEventListener('release', () => { if (wach === w) wach = null; }); } catch (e) {}
+  wachLaeuft = false; if (S.ansicht !== 'spiel') wachHalten();
+}
+window.gWach = wachHalten;
+setInterval(wachHalten, 60000);
+document.addEventListener('visibilitychange', () => { wachSeit = Date.now(); wachHalten(); });
+document.addEventListener('click', () => { wachSeit = Date.now(); wachHalten(); });
+
 /* ---------- Haken in index.html / reise.js ---------- */
 // Nicht neu zeichnen, solange ein Finger auf dem Bildschirm ist: sonst verschluckt ein Live-Update den Tipp
 let druckSeit = 0, druckWartet = false;
@@ -537,18 +590,30 @@ document.addEventListener('pointerup', druckLos, true); document.addEventListene
 window.gWarte = () => { if (S.ansicht !== 'spiel' || !druckSeit || Date.now() - druckSeit > 1500 || !document.querySelector('.g-spiel')) return false; druckWartet = true; return true; };
 window.gNachRender = function () {
   if (S.ansicht !== 'spiel') return; const g = spielVon(S.spielId); if (!g) return;
-  if (g.typ === 'schieber') { konterPruefen(g); if (GR && S.sheet?.dataset.typ === 'grunde') { if (schieberLive(g).trumpf) grZeichnen(); else { schliesse(); GR = null; } } }
+  if (g.typ === 'schieber') { konterPruefen(g); if (GR && S.sheet?.dataset.typ === 'grunde') { if (GR.edit || (schieberLive(g).trumpf && GR.rid === rundenId(g))) grZeichnen(); else { schliesse(); GR = null; } } }
 };
 // Nach dem ersten Laden: offenes Spiel wieder zeigen (nach automatischem Neuladen), Ausgang nachreichen
 window.gGeladen = function () {
   let z = null; try { z = JSON.parse(sessionStorage.getItem('pf_spiel') || 'null'); sessionStorage.removeItem('pf_spiel'); } catch (e) {}
-  if (z && z.code === S.code && S.ansicht === 'start' && spielVon(z.id) && Date.now() - z.zeit < 60000) { spielOeffnen(z.id); S.runde = z.runde; render(); }
+  if (z && z.code === S.code && S.ansicht === 'start' && spielVon(z.id) && Date.now() - z.zeit < 60000) { spielOeffnen(z.id); S.runde = z.runde; S.rid = rundeMarke(spielVon(z.id)); render(); }
   nachreichen();
 };
 addEventListener('pagehide', () => { try { if (S.ansicht === 'spiel') sessionStorage.setItem('pf_spiel', JSON.stringify({ code: S.code, id: S.spielId, runde: !!S.runde, zeit: Date.now() })); } catch (e) {} });
 
 /* ---------- Rangliste ---------- */
-function gamesRangInhalt() {
+// Über alle Spiele des Trips, auch laufende. Im Schieber zählt ein Match für beide im Team
+function gamesStatistik() {
+  const nullen = {}, hand = {}, weis = {}, match = {}, konter = {}, dazu = (o, p, n) => { if (n) o[p] = (o[p] || 0) + n; };
+  for (const g of S.spiele || []) {
+    if (g.typ === 'molotow') for (const z of zuegeVon(g)) for (const p in z.det || {}) { const d = z.det[p]; dazu(nullen, p, d.nu ? 1 : 0); dazu(hand, p, d.h); dazu(match, p, d.m ? 1 : 0); }
+    if (g.typ === 'schieber') for (const z of zuegeVon(g)) if (z.pkt) teamsVon(g).forEach((t, i) => t.forEach(p => { dazu(weis, p, z.weis?.[i]); if (z.match === i) dazu(z.konter ? konter : match, p, 1); }));
+  }
+  return [['Nullrunden im Molotow', nullen], ['Von der Hand gewiesen im Molotow', hand, 'P.'], ['Weis im Schieber, als Team', weis, 'P.'], ['Match', match], ['Kontermatch', konter]].map(([t, o, e]) => {
+    const l = Object.entries(o).sort((a, b) => b[1] - a[1]); if (!l.length) return '';
+    return `<div><span>${t}</span><b>${l.slice(0, 5).map(([p, n]) => `<em class="${n === l[0][1] ? 'erst' : ''}">${esc(gName(p))} ${n}${e ? ' ' + e : ''}</em>`).join('')}</b></div>`; }).join('');
+}
+function gamesRangInhalt() { const r = gamesRangListe(), s = gamesStatistik(); return r + (s ? `<div class="g-fakt g-stat">${s}</div>` : ''); }
+function gamesRangListe() {
   const fertig = (S.spiele || []).filter(g => g.status === 'fertig' && g.ergebnis);
   if (!fertig.length) return '';
   const p = {};
@@ -557,7 +622,7 @@ function gamesRangInhalt() {
   return Object.entries(p).sort((a, b) => (b[1].s - b[1].n) - (a[1].s - a[1].n) || b[1].s - a[1].s).map(([id, v], i) => `<div class="rang"><span class="rn">${i + 1}</span><span class="rname">${esc(gName(id))}</span><span class="rwert">${v.s}:${v.n}</span>
     <span class="rdetail">${Object.entries(v.t).map(([t, x]) => `${G_TYP[t].n} ${x.s} gewonnen, ${x.n} verloren`).join(' · ')}</span></div>`).join('') + '<p class="r-grau">Gewonnen : verloren. Bei Hose abe und Tschigg zählt nur, wer verliert.</p>';
 }
-window.gamesRang = () => { const i = gamesRangInhalt(); return i ? klapp('games', 'Games', `${(S.spiele || []).filter(g => g.status === 'fertig').length} Spiele`, i) : ''; };
+window.gamesRang = () => { const i = gamesRangInhalt(); return i ? klapp('games', 'Games', (n => n === 1 ? '1 Spiel' : `${n} Spiele`)((S.spiele || []).length), i) : ''; };
 
 /* Gedrückt halten auf einem Spiel in der Liste: löschen (mit Rückgängig) */
 window.gSpielLoeschFrage = function (id) {
@@ -584,40 +649,45 @@ window.gamesKlick = function (a, el) {
     case 'g-start': spielStarten(); return true;
     case 'g-leben': if (g) { zugDazu(g, { p: el.dataset.p }); navigator.vibrate?.(12); } return true;
     case 'g-undo': if (g && g.zuege?.length) { zugZurueck(g); toast('Letzter Schritt rückgängig'); } return true;
-    case 'g-beenden': if (g && confirm('Spiel jetzt beenden und werten?')) zugDazu(g, { ende: true }); return true;
+    case 'g-beenden': if (g && confirm('Spiel jetzt beenden und werten?')) { schliesse(); zugDazu(g, { ende: true }); } return true;
     case 'g-nochmals': if (g) neuSpielSheet(g.typ, g); return true;
     case 'g-einst': if (g) { neuSpielSheet(g.typ, g); GN.bearbeite = g.id; gnZeichnen(); } return true;
     case 'g-einstok': { const alt = spielVon(GN.bearbeite); if (alt) { const upd = statusUpd({ ...alt, einst: GN.einst }); spielRef(alt.id).update({ einst: GN.einst, geaendert: Date.now(), ...fuerDb(upd) }).catch(fehler); lokal(alt.id, { einst: GN.einst, ...upd }); } schliesse(); return true; }
-    case 'g-weg': if (g && confirm('Spiel löschen? Es zählt dann nicht mehr in der Rangliste.')) { spielRef(g.id).delete().catch(fehler); S.ansicht = 'games'; render(); } return true;
+    case 'g-weg': if (g && confirm('Spiel löschen? Es zählt dann nicht mehr in der Rangliste.')) { schliesse(); spielRef(g.id).delete().catch(fehler); S.ansicht = 'games'; render(); } return true;
     case 'g-wegja': { schliesse(); if (!g) return true; const { id: _, ...daten } = g, ref = spielRef(g.id);
       Object.keys(daten).forEach(k => daten[k] == null && delete daten[k]);
       ref.delete().catch(fehler);
       toast('Spiel gelöscht', [['Rückgängig', () => { ref.set(daten).catch(fehler); toast('Wiederhergestellt'); }]]); return true; }
-    case 'g-runde': if (g) { if (g.typ === 'molotow') { S.runde = true; S.mp = null; liveStart(g); render(); scrollTo(0, 0); } else rundeSheet(g); } return true;
-    case 'g-rzu': if (S.mp) S.mp = null; else { S.runde = false; S.wahl = false; } render(); return true;
+    case 'g-runde': if (g) { if (g.typ === 'molotow') { S.runde = true; S.rid = rundeMarke(g); S.mp = null; liveStart(g); render(); scrollTo(0, 0); } else rundeSheet(g); } return true;
+    case 'g-rzu': if (S.mp) S.mp = null; else if (S.edit) { if (!S.edit.log.length || confirm('Korrektur verwerfen?')) S.edit = null; } else { S.runde = false; S.wahl = false; } render(); return true;
     case 'g-mp': S.mp = el.dataset.p; render(); return true;
     case 'g-mpzu': S.mp = null; render(); return true;
-    case 'g-lk': if (g) { const p = el.dataset.p || S.mp; S.mp = null; liveDazu(g, { a: 'k', p, n: +el.dataset.n, ...(el.dataset.nu ? { nu: true } : {}) }); } return true;
-    case 'g-lm': if (g) { const p = S.mp; S.mp = null; liveDazu(g, { a: 'm', p }); } return true;
-    case 'g-lw': if (g) { const p = S.mp; S.mp = null; liveDazu(g, { a: el.dataset.w, p, n: +el.dataset.n, ...(el.dataset.d ? { d: true } : {}) }); } return true;
-    case 'g-lv': if (g) { const p = S.mp; S.mp = null; liveDazu(g, { a: 'v', p }); } return true;
-    case 'g-lzurueck': if (g) liveZurueck(g); return true;
+    case 'g-lk': if (g) { const p = el.dataset.p || S.mp; S.mp = null; tipp(g, { a: 'k', p, n: +el.dataset.n, ...(el.dataset.nu ? { nu: true } : {}) }); } return true;
+    case 'g-lm': if (g) { const p = S.mp; S.mp = null; tipp(g, { a: 'm', p }); } return true;
+    case 'g-lw': if (g) { const p = S.mp; S.mp = null; tipp(g, { a: el.dataset.w, p, n: +el.dataset.n, ...(el.dataset.d ? { d: true } : {}) }); } return true;
+    case 'g-lv': if (g) { const p = S.mp; S.mp = null; tipp(g, { a: 'v', p }); } return true;
+    case 'g-lw0': if (g) tipp(g, { a: 'w0', p: S.mp }); return true;
+    case 'g-korr': if (g) korrStart(g, el.dataset.key, +el.dataset.nr); return true;
+    case 'g-lzurueck': if (g) { if (S.edit) { S.edit.log.pop(); render(); } else liveZurueck(g); } return true;
     case 'g-dazu': if (g) dazuSheet(g); return true;
     case 'g-dwer': GD.p = el.dataset.p; gdZeichnen(); return true;
     case 'g-dst': GD[el.dataset.k] = +el.dataset.n; gdZeichnen(); return true;
     case 'g-dok': { const s = spielVon(GD.id); if (!GD.p) return toast('Wer steigt ein?'), true; schliesse(); if (!s || s.spieler.includes(GD.p)) return true;
       zugDazu(s, { dazu: GD.p, ...(s.typ === 'molotow' ? { punkte: GD.punkte } : { leben: GD.leben, ...(s.typ === 'tschigg' ? { striche: GD.striche } : {}) }) }); toast(gName(GD.p) + ' ist dabei'); return true; }
+    case 'g-mehr': if (g) mehrSheet(g); return true;
     case 'g-reihe': if (g) reiheSheet(g); return true;
     case 'g-ogeber': GO.geber = el.dataset.p; goZeichnen(); return true;
     case 'g-oschieb': { const i = +el.dataset.i, j = i + +el.dataset.d; [GO.s[i], GO.s[j]] = [GO.s[j], GO.s[i]]; goZeichnen(); return true; }
     case 'g-ook': { const s = spielVon(GO.id); schliesse(); if (s) { const neu = GO.s.filter(p => s.spieler.includes(p)); s.spieler.forEach(p => neu.includes(p) || neu.push(p)); spielFelder(s, { ...(GO.fest ? {} : { spieler: neu }), geber: { p: GO.geber, r: anzRunden(s) } }); } return true; }
-    case 'g-wahl': S.wahl = true; S.ansage = null; render(); scrollTo(0, 0); return true;
+    case 'g-wahl': S.wahl = true; if (g) S.rid = rundeMarke(g); S.ansage = null; render(); scrollTo(0, 0); return true;
     case 'g-ansage': S.ansage = +el.dataset.t; render(); return true;
     case 'g-trumpf': if (g) { S.wahl = false; liveDazu(g, { a: 't', t: el.dataset.t, team: +el.dataset.team }); } return true;
     case 'g-team': GR.team = +el.dataset.t; if (GR.match != null) GR.match = GR.team; grZeichnen(); return true;
     case 'g-match': GR.match = GR.match != null ? null : GR.team; grZeichnen(); return true;
-    case 'g-sweis': liveDazu(spielVon(GR.id), { a: 'sw', t: +el.dataset.i, n: +el.dataset.w }); return true;
-    case 'g-sweis0': liveDazu(spielVon(GR.id), { a: 's0', t: +el.dataset.i }); return true;
+    case 'g-sweis': if (GR.edit) { GR.edit.weis[+el.dataset.i] += +el.dataset.w; grZeichnen(); return true; } liveDazu(spielVon(GR.id), { a: 'sw', t: +el.dataset.i, n: +el.dataset.w }); return true;
+    case 'g-sweis0': if (GR.edit) { GR.edit.weis[+el.dataset.i] = 0; grZeichnen(); return true; } liveDazu(spielVon(GR.id), { a: 's0', t: +el.dataset.i }); return true;
+    case 'g-ktrumpf': GR.edit.trumpf = el.dataset.t; grZeichnen(); return true;
+    case 'g-kansage': GR.edit.ansage = +el.dataset.t; grZeichnen(); return true;
     case 'g-rundeok': rundeSpeichern(g); return true;
   }
   return false;
