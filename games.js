@@ -273,7 +273,7 @@ RV.games = function () {
       ${rang ? klapp('gs-rang', 'Rangliste', '', rang) : ''}
       ${stat ? klapp('gs-stat', 'Statistik', '', `<div class="g-fakt g-stat">${stat}</div>`) : ''}
       ${fertig.length ? klapp('gs-fertig', 'Gespielt', sp(fertig.length), fertig.map(zeile).join('')) : ''}
-    </div>${window.gamesFuss || ''}
+    </div><img class="beni" src="../proletegames/beni.webp?2" alt="" width="1170" height="1073" decoding="sync">
   </div>`;
 };
 RV.spiel = function () {
