@@ -23,7 +23,7 @@ const trumpfListe = einst => einst.slalom ? [...TRUMPF, ['slalomobe', 'Slalom ob
 const trumpfName = t => t === 'schaufeln' ? 'Rosen' : t === 'slalom' ? 'Slalom' : trumpfListe({ slalom: true }).find(x => x[0] === t)?.[1] || '';
 const PFEIL = { obenabe: 'M0 9 L9 -1 H4 V-9 H-4 V-1 H-9Z', undenufe: 'M0 -9 L9 1 H4 V9 H-4 V1 H-9Z', slalomobe: 'M-5.5 9 L-.7 2 H-3.4 V-9 H-7.6 V2 H-10.3Z M5.5 -9 L10.3 -2 H7.6 V9 H3.4 V-2 H.7Z', slalomune: 'M-5.5 -9 L-.7 -2 H-3.4 V9 H-7.6 V-2 H-10.3Z M5.5 9 L10.3 2 H7.6 V-9 H3.4 V2 H.7Z' };
 PFEIL.slalom = PFEIL.slalomobe;
-const trumpfBild = t => PFEIL[t] ? `<svg class="tr-bild" viewBox="-11 -11 22 22" aria-hidden="true"><path d="${PFEIL[t]}"/></svg>` : `<img class="tr-bild" src="img/jass/${t === 'schaufeln' ? 'rosen' : t}.webp?2" alt="">`;
+const trumpfBild = t => PFEIL[t] ? `<svg class="tr-bild" viewBox="-11 -11 22 22" aria-hidden="true"><path d="${PFEIL[t]}"/></svg>` : `<img class="tr-bild" src="${window.GAMES_APP ? '../proleteferie/' : ''}img/jass/${t === 'schaufeln' ? 'rosen' : t}.webp?2" alt="">`;
 const fVon = g => { const s = g.einst.f.slalom ?? 3; return { ...g.einst.f, rosen: g.einst.f.rosen ?? g.einst.f.schaufeln ?? 1, slalom: s, slalomobe: s, slalomune: s }; };
 const WEIS = [20, 50, 100, 150, 200];
 const MATCH_MOLOTOW = -26;
@@ -129,7 +129,7 @@ function geberVon(g) {
    (iPhone nach dem Aufwecken), lädt die App sich selbst neu und reicht den Ausgang nach. */
 const ausgang = () => ls.get('pf_ausgang', []);
 const ausgangWeg = nr => ls.set('pf_ausgang', ausgang().filter(x => x.nr !== nr));
-function lokal(id, patch) { S.spiele = (S.spiele || []).map(x => x.id === id ? { ...x, ...patch } : x); render(); }
+function lokal(id, patch) { window.gEigen?.(id); S.spiele = (S.spiele || []).map(x => x.id === id ? { ...x, ...patch } : x); render(); }
 function statusUpd(neu) {
   const st = zustand(neu);
   return st.fertig ? { status: 'fertig', ende: neu.ende || Date.now(), ergebnis: { gewinner: st.gewinner, verlierer: st.verlierer } } : { status: 'laeuft', ende: null, ergebnis: null };
@@ -239,6 +239,9 @@ function schieberLive(g) {
 }
 
 /* ---------- Ansichten ---------- */
+// Dieselbe Datei läuft in Proleteferie (ein Trip) und in Proletegames (alle Spiele, window.GAMES_APP).
+// Spiele aus den Ferien tragen dort trip + tripKey und sind nur zum Ansehen (abgleich.js schreibt sie).
+const nurLesen = g => !!(window.GAMES_APP && g?.tripKey);
 // Startseite Games: nur das aktuelle Spiel (rot umrandet), alles andere liegt zugeklappt in Ordnern
 const zuletzt = g => g.geaendert || g.start || 0;
 function jetztHtml(g) {
@@ -250,13 +253,14 @@ function jetztHtml(g) {
   return `<button class="g-zeile g-jetzt" data-a="g-oeffne" data-id="${g.id}"><span class="g-jkopf"><b>${esc(G_TYP[g.typ].n)}</b><u>${info}</u></span><span class="g-jstand ${g.typ === 'schieber' ? 'breit' : ''}">${stand}</span><span class="g-jweiter">Weiterspielen${pfeil}</span></button>`;
 }
 RV.games = function () {
-  const laufen = (S.spiele || []).filter(g => g.status === 'laeuft').sort((a, b) => zuletzt(b) - zuletzt(a)), fertig = (S.spiele || []).filter(g => g.status === 'fertig');
-  const [jetzt, ...andere] = laufen, rang = gamesRangListe(), stat = gamesStatistik(), sp = n => n === 1 ? '1 Spiel' : `${n} Spiele`;
+  const laufen = (S.spiele || []).filter(g => g.status === 'laeuft').sort((a, b) => nurLesen(a) - nurLesen(b) || zuletzt(b) - zuletzt(a)), fertig = (S.spiele || []).filter(g => g.status === 'fertig');
+  const jetzt = laufen.find(g => !nurLesen(g)), andere = laufen.filter(g => g !== jetzt), rang = gamesRangListe(), stat = gamesStatistik(), sp = n => n === 1 ? '1 Spiel' : `${n} Spiele`;
   const zeile = g => { const st = zustand(g);
     const txt = g.status === 'fertig' ? (st.verlierer.length ? 'Verloren: ' + st.verlierer.map(gName).join(', ') : 'Fertig') : g.spieler.map(gName).join(', ');
-    return `<button class="g-zeile" data-a="g-oeffne" data-id="${g.id}"><b>${esc(G_TYP[g.typ].n)}</b><span>${esc(txt)}</span>${pfeil}</button>`; };
+    return `<button class="g-zeile" data-a="g-oeffne" data-id="${g.id}"><b>${esc(G_TYP[g.typ].n)}</b><span>${nurLesen(g) ? `<em class="g-trip">${esc(g.trip)}</em> ` : ''}${esc(txt)}</span>${pfeil}</button>`; };
   const wahl = `<div class="g-wahl">${Object.entries(G_TYP).map(([k, t]) => `<button class="g-typ" data-a="g-neu" data-t="${k}"><b>${t.n}</b><span>${t.kurz}</span></button>`).join('')}</div>`;
-  return `<div class="wrap">${rKopf('Games')}
+  return `<div class="wrap">${window.GAMES_APP ? window.gamesAppKopf() : rKopf('Games')}
+    ${window.gNamenOffen?.() || ''}
     <div class="abschnitt">${jetzt ? 'Aktuelles Spiel' : 'Neues Spiel'}</div>
     ${jetzt ? jetztHtml(jetzt) : wahl}
     <div class="r-klappen g-ordner">
@@ -286,12 +290,12 @@ RV.spiel = function () {
   const jass = g.typ === 'molotow' || g.typ === 'schieber', leise = (a, t, w = '') => `<button class="btn leise ${w}" data-a="${a}" data-id="${g.id}">${t}</button>`;
   return `<div class="wrap g-spiel g-${g.typ}">${rKopf(T.n, 'Games', 'games')}
     ${wartetHtml(g)}${ende}${inhalt}
-    <div class="g-unten">
+    ${nurLesen(g) ? `<p class="g-wartet">Aus den Ferien «${esc(g.trip)}». Ändern geht in der Proleteferie-App.</p></div>` : `<div class="g-unten">
       <button class="btn g-undo" data-a="g-undo" data-id="${g.id}" ${(g.zuege || []).length ? '' : 'disabled'}>${rueckText(g, jass)}</button>
       ${!st.fertig && !T.max ? leise('g-dazu', 'Mitspieler dazu') : ''}
       ${!st.fertig && jass ? leise('g-reihe', g.typ === 'molotow' ? 'Reihenfolge' : 'Austeilen ändern') : ''}
       ${leise('g-mehr', 'Mehr …')}
-    </div></div>`;
+    </div></div>`}`;
 };
 const rueckText = (g, jass) => { const z = zuegeRoh(g).pop(); return z?.korr ? 'Korrektur zurück' : z?.dazu ? 'Einstieg zurück' : z?.ende ? 'Weiterspielen' : jass ? 'Letzte Runde zurück' : 'Rückgängig'; };
 // Erst zeigen, wenn etwas länger als 3 Sekunden hängt
@@ -423,10 +427,18 @@ function schieberWahlHtml(g) {
 
 /* ---------- Neues Spiel ---------- */
 let GN = null;
+// Proletegames kennt den ganzen MST: ich zuerst, dann wer zuletzt gespielt hat, dann alphabetisch
+function spielerListe() {
+  if (!window.GAMES_APP) return personen().map(p => p.id);
+  const zul = {}; for (const g of S.spiele || []) g.spieler.forEach(p => zul[p] = Math.max(zul[p] || 0, zuletzt(g)));
+  if (ichId()) zul[ichId()] = Infinity;
+  return [...personen()].sort((a, b) => (zul[b.id] || 0) - (zul[a.id] || 0) || a.name.localeCompare(b.name, 'de')).map(p => p.id);
+}
 function neuSpielSheet(typ, vorlage) {
   const alle = personen().map(p => p.id), std = G_STD[typ], einst = JSON.parse(JSON.stringify(vorlage?.einst || ls.get(G_MERK(typ), null) || std));
   if (typ === 'schieber') einst.f = { ...std.f, ...fVon({ einst }) };
-  GN = { typ, spieler: vorlage?.spieler ? [...vorlage.spieler] : (typ === 'schieber' || typ === 'molotow' ? [] : [...alle]), einst };
+  const ich = ichId();
+  GN = { typ, liste: spielerListe(), spieler: vorlage?.spieler ? [...vorlage.spieler] : (typ === 'schieber' || typ === 'molotow' ? [] : window.GAMES_APP ? (ich ? [ich] : []) : [...alle]), einst };
   gnZeichnen();
 }
 function gnZeichnen() {
@@ -443,7 +455,7 @@ function gnZeichnen() {
   const box = S.sheet && S.sheet.dataset.typ === 'gneu' ? S.sheet.querySelector('.sheet') : sheet('', { typ: 'gneu' });
   box.innerHTML = `${kopfS(T.n)}
     <span class="lab">Wer spielt mit?${GN.typ === 'molotow' || GN.typ === 'schieber' ? ' (Reihenfolge wie am Tisch)' : ''}</span>
-    <div class="chips">${personen().map(p => `<button class="chip ${nr(p.id) >= 0 ? 'an' : ''}" data-a="g-wer" data-p="${p.id}">${nr(p.id) >= 0 && (GN.typ === 'schieber' || GN.typ === 'molotow') ? (nr(p.id) + 1) + ' · ' : ''}${esc(p.name)}</button>`).join('')}</div>
+    <div class="chips">${GN.liste.map(id => personen().find(p => p.id === id)).filter(Boolean).map(p => `<button class="chip ${nr(p.id) >= 0 ? 'an' : ''}" data-a="g-wer" data-p="${p.id}">${nr(p.id) >= 0 && (GN.typ === 'schieber' || GN.typ === 'molotow') ? (nr(p.id) + 1) + ' · ' : ''}${esc(p.name)}</button>`).join('')}${window.GAMES_APP ? '<button class="chip g-neuname" data-a="g-neuname">+ Neuer Name</button>' : ''}</div>
     ${teamTxt}
     <span class="lab">Einstellungen</span>${einst}
     <button class="btn gelb" data-a="${GN.bearbeite ? 'g-einstok' : 'g-start'}">${GN.bearbeite ? 'Übernehmen' : 'Los'}</button>`;
@@ -470,8 +482,8 @@ function mehrSheet(g) {
 let GD = null;
 function dazuSheet(g) {
   const frei = personen().filter(p => !g.spieler.includes(p.id));
-  if (!frei.length) return toast('Es spielen schon alle vom Trip mit');
-  GD = { id: g.id, p: frei.length === 1 ? frei[0].id : null, punkte: 0, leben: g.einst.leben, striche: 0 }; gdZeichnen();
+  if (!frei.length) return toast('Es spielen schon alle mit');
+  GD = { id: g.id, liste: spielerListe(), p: frei.length === 1 ? frei[0].id : null, punkte: 0, leben: g.einst.leben, striche: 0 }; gdZeichnen();
 }
 function gdZeichnen() {
   const g = spielVon(GD.id); if (!g) return schliesse();
@@ -482,7 +494,7 @@ function gdZeichnen() {
     h = schritt('punkte', 'Startet mit Punkten', 0, g.einst.ziel - 1) + `<div class="chips" style="margin-top:10px">${[['Null', 0], ['Tiefster', Math.max(0, Math.min(...t))], ['Schnitt', Math.max(0, schnitt)], ['Höchster', Math.max(0, Math.max(...t))]].map(([n, v]) => `<button class="chip ${GD.punkte === v ? 'an' : ''}" data-a="g-dst" data-k="punkte" data-n="${v}">${n} ${v}</button>`).join('')}</div>`; }
   else h = schritt('leben', 'Startet mit Leben', 1, 9) + (g.typ === 'tschigg' && g.einst.striche > 1 ? schritt('striche', 'Startet mit Strichen', 0, g.einst.striche - 1) : '');
   box.innerHTML = `${kopfS('Mitspieler dazu')}
-    <div class="chips">${personen().filter(p => !g.spieler.includes(p.id)).map(p => `<button class="chip ${GD.p === p.id ? 'an' : ''}" data-a="g-dwer" data-p="${p.id}">${esc(p.name)}</button>`).join('')}</div>
+    <div class="chips">${GD.liste.map(id => personen().find(p => p.id === id)).filter(p => p && !g.spieler.includes(p.id)).map(p => `<button class="chip ${GD.p === p.id ? 'an' : ''}" data-a="g-dwer" data-p="${p.id}">${esc(p.name)}</button>`).join('')}</div>
     <span class="lab">Handicap, wie abgemacht</span>${h}
     <button class="btn gelb" data-a="g-dok">Einsteigen</button>`;
 }
@@ -611,7 +623,7 @@ window.gNachRender = function () {
 // Nach dem ersten Laden: offenes Spiel wieder zeigen (nach automatischem Neuladen), Ausgang nachreichen
 window.gGeladen = function () {
   let z = null; try { z = JSON.parse(sessionStorage.getItem('pf_spiel') || 'null'); sessionStorage.removeItem('pf_spiel'); } catch (e) {}
-  if (z && z.code === S.code && S.ansicht === 'start' && spielVon(z.id) && Date.now() - z.zeit < 60000) { spielOeffnen(z.id); S.runde = z.runde; S.rid = rundeMarke(spielVon(z.id)); render(); }
+  if (z && z.code === S.code && S.ansicht === (window.GAMES_APP ? 'games' : 'start') && spielVon(z.id) && Date.now() - z.zeit < 60000) { spielOeffnen(z.id); S.runde = z.runde; S.rid = rundeMarke(spielVon(z.id)); render(); }
   nachreichen();
 };
 addEventListener('pagehide', () => { try { if (S.ansicht === 'spiel') sessionStorage.setItem('pf_spiel', JSON.stringify({ code: S.code, id: S.spielId, runde: !!S.runde, zeit: Date.now() })); } catch (e) {} });
@@ -642,7 +654,7 @@ window.gamesRang = () => { const i = gamesRangInhalt(); return i ? klapp('games'
 
 /* Gedrückt halten auf einem Spiel in der Liste: löschen (mit Rückgängig) */
 window.gSpielLoeschFrage = function (id) {
-  const g = spielVon(id); if (!g) return;
+  const g = spielVon(id); if (!g || nurLesen(g)) return;
   const st = zustand(g), wer = g.spieler.map(gName).join(', ');
   sheet(`${kopfS('Spiel löschen?')}
     <div class="loesch-was"><b>${esc(G_TYP[g.typ].n)}</b><span>${esc(wer)}${g.status === 'fertig' ? ' · zählt dann nicht mehr in der Rangliste' : ` · ${(g.zuege || []).length} Schritte gespielt`}</span></div>
@@ -653,6 +665,7 @@ window.gSpielLoeschFrage = function (id) {
 /* ---------- Klicks ---------- */
 window.gamesKlick = function (a, el) {
   const g = el.dataset.id ? spielVon(el.dataset.id) : null;
+  if (nurLesen(g) && a !== 'g-oeffne' && a !== 'g-nochmals') return toast('Ändern geht in der Proleteferie-App'), true;
   switch (a) {
     case 'g-neu': neuSpielSheet(el.dataset.t); return true;
     case 'g-oeffne': spielOeffnen(el.dataset.id); return true;
@@ -669,11 +682,11 @@ window.gamesKlick = function (a, el) {
     case 'g-nochmals': if (g) neuSpielSheet(g.typ, g); return true;
     case 'g-einst': if (g) { neuSpielSheet(g.typ, g); GN.bearbeite = g.id; gnZeichnen(); } return true;
     case 'g-einstok': { const alt = spielVon(GN.bearbeite); if (alt) { const upd = statusUpd({ ...alt, einst: GN.einst }); spielRef(alt.id).update({ einst: GN.einst, geaendert: Date.now(), ...fuerDb(upd) }).catch(fehler); lokal(alt.id, { einst: GN.einst, ...upd }); } schliesse(); return true; }
-    case 'g-weg': if (g && confirm('Spiel löschen? Es zählt dann nicht mehr in der Rangliste.')) { schliesse(); spielRef(g.id).delete().catch(fehler); S.ansicht = 'games'; render(); } return true;
+    case 'g-weg': if (g && confirm('Spiel löschen? Es zählt dann nicht mehr in der Rangliste.')) { schliesse(); spielRef(g.id).delete().catch(fehler); window.gGeloescht?.(g.id); S.ansicht = 'games'; render(); } return true;
     case 'g-wegja': { schliesse(); if (!g) return true; const { id: _, ...daten } = g, ref = spielRef(g.id);
       Object.keys(daten).forEach(k => daten[k] == null && delete daten[k]);
-      ref.delete().catch(fehler);
-      toast('Spiel gelöscht', [['Rückgängig', () => { ref.set(daten).catch(fehler); toast('Wiederhergestellt'); }]]); return true; }
+      ref.delete().catch(fehler); window.gGeloescht?.(g.id);
+      toast('Spiel gelöscht', [['Rückgängig', () => { ref.set(daten).catch(fehler); window.gEigen?.(g.id); toast('Wiederhergestellt'); }]]); return true; }
     case 'g-runde': if (g) { if (g.typ === 'molotow') { S.runde = true; S.rid = rundeMarke(g); S.mp = null; liveStart(g); render(); scrollTo(0, 0); } else rundeSheet(g); } return true;
     case 'g-rzu': if (S.mp) S.mp = null; else if (S.edit) { if (!S.edit.log.length || confirm('Korrektur verwerfen?')) S.edit = null; } else { S.runde = false; S.wahl = false; } render(); return true;
     case 'g-mp': S.mp = el.dataset.p; render(); return true;

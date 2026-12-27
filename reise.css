@@ -415,3 +415,6 @@ button.g-tr:active,button.g-sr:active{background:#26241f}
 .g-zeile .g-jweiter{display:flex;justify-content:space-between;align-items:center;font:800 21px/1 var(--kopf);text-transform:uppercase;color:var(--gelb)}
 .g-ordner{margin-top:18px}
 .g-ordner .g-fakt{margin-top:0;border-top:0}
+.g-trip{font-style:normal;color:var(--gelb)}
+.g-namen{display:block;width:100%;margin-top:14px;padding:12px;border:1px solid var(--gelb);color:var(--gelb);font-size:14px;text-align:left}
+.g-neuname{color:var(--gelb);border-style:dashed}

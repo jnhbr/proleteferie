@@ -428,6 +428,7 @@ window.reiseKlick = function (a, el) {
     case 'rv-reisedaten': reiseDatenSheet(); return true;
     case 'rv-rdsave': reiseDatenSpeichern(); return true;
   }
+  if (window.abKlick?.(a, el)) return true;
   return window.gamesKlick ? window.gamesKlick(a, el) : false;
 };
 // Nach jedem Neuzeichnen: Karte wieder einhängen (Leaflet-Element bleibt erhalten)

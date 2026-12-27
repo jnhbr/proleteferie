@@ -52,12 +52,14 @@ const antwort = (daten, status, origin) =>
 
 /* ---------- Sicherung: stündlich jeden geöffneten Trip aus Firestore in Cloudflare KV ----------
    KV-Schlüssel: trips = Liste der Codes · b:CODE:ISO-Zeit = Stand (8 Tage) · neu:CODE = neuester Stand (ohne Ablauf) · h:CODE = Prüfsumme */
-const SAMMLUNGEN = ['info', 'eintraege', 'zahlungen', 'aktivitaeten', 'tickets', 'spiele'];
-const fsBasis = env => `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJEKT}/databases/(default)/documents/proleteferie`;
+// 6 Zeichen = Trip in Proleteferie, 16 und mehr = Sammlung von Proletegames
+const istGames = code => code.length >= 16;
+const SAMMLUNGEN = code => istGames(code) ? ['personen', 'spiele'] : ['info', 'eintraege', 'zahlungen', 'aktivitaeten', 'tickets', 'spiele'];
+const fsBasis = (env, code) => `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJEKT}/databases/(default)/documents/${istGames(code) ? 'proletegames' : 'proleteferie'}`;
 async function fsListe(env, code, col) {
   const docs = []; let seite = '';
   do {
-    const r = await fetch(`${fsBasis(env)}/${code}/${col}?pageSize=300&key=${env.FIREBASE_KEY}${seite ? '&pageToken=' + encodeURIComponent(seite) : ''}`);
+    const r = await fetch(`${fsBasis(env, code)}/${code}/${col}?pageSize=300&key=${env.FIREBASE_KEY}${seite ? '&pageToken=' + encodeURIComponent(seite) : ''}`);
     if (!r.ok) throw new Error(`${col}: ${r.status}`);
     const j = await r.json(); docs.push(...(j.documents || [])); seite = j.nextPageToken || '';
   } while (seite);
@@ -72,8 +74,8 @@ async function pruefsumme(text) {
 }
 async function sichereTrip(env, code) {
   const daten = {};
-  for (const c of SAMMLUNGEN) daten[c] = await fsListe(env, code, c);
-  if (!daten.info.length) return 'leer';
+  for (const c of SAMMLUNGEN(code)) daten[c] = await fsListe(env, code, c);
+  if (!(daten.info || daten.personen).length) return 'leer';
   const h = await pruefsumme(vergleichbar(daten));
   if (await env.BACKUP.get('h:' + code) === h) return 'unverändert';
   const zeit = new Date().toISOString().slice(0, 16), stand = JSON.stringify({ code, zeit, daten });
@@ -90,11 +92,10 @@ async function sichereAlle(env) {
 }
 // Die App meldet jeden geöffneten Trip; aufgenommen wird nur, was es in Firestore wirklich gibt
 async function merke(env, code) {
-  if (!/^[A-Z0-9]{6}$/.test(code || '')) return false;
+  if (!/^([A-Z0-9]{6}|[A-Za-z0-9]{16,40})$/.test(code || '')) return false;
   const codes = JSON.parse(await env.BACKUP.get('trips') || '[]');
   if (codes.includes(code)) return true;
-  const r = await fetch(`${fsBasis(env)}/${code}/info/trip?key=${env.FIREBASE_KEY}`);
-  if (!r.ok) return false;
+  if (!(await fsListe(env, code, istGames(code) ? 'personen' : 'info').catch(() => [])).length) return false;
   codes.push(code); await env.BACKUP.put('trips', JSON.stringify(codes));
   return true;
 }

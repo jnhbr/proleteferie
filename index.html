@@ -18,6 +18,7 @@
 <script src="katalog.js"></script>
 <script src="reise.js"></script>
 <script src="games.js"></script>
+<script src="abgleich.js"></script>
 <link rel="stylesheet" href="reise.css">
 <style>
 :root{--grund:#0a0a09;--flaeche:#131311;--linie:#2a2925;--text:#f2efe6;--grau:#8c887c;--gelb:#fff139;--papier:#f1ede1;--tinte:#1c1b18;--tinte2:#6b665a;--rot:#c9442f;
@@ -319,6 +320,7 @@ const FEHLT=new Set();
 const ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const S={code:null,info:null,ein:[],zahl:[],ansicht:'bar',sheet:null};
 const fb={db:null,unsub:[]};
+const EMU=location.hostname==='localhost'&&location.search.includes('emu'); // Test mit lokaler Datenbank, siehe README
 let F=null;
 
 /* ---------- Hilfen ---------- */
@@ -360,7 +362,7 @@ async function ladeFirebase(){
   if(!window.firebase)await ladeSkript(u('app'));
   if(!window.firebase.firestore)await ladeSkript(u('firestore'));
   if(!firebase.apps.length)firebase.initializeApp(window.FIREBASE_CONFIG);
-  fb.db=firebase.firestore();
+  fb.db=firebase.firestore();if(EMU)fb.db.useEmulator('127.0.0.1',8085);
   try{await fb.db.enablePersistence({synchronizeTabs:true})}catch(e){}
 }
 function oeffne(code){
@@ -436,6 +438,7 @@ function katZahl(kat){let a=0,b=0;for(const e of S.ein)if(e.kat===kat){a+=e.anza
 function render(){
   if(window.gWarte?.())return;
   window.gWach?.();
+  window.gAbgleich?.();
   const app=$('#app');
   if(!S.code){document.documentElement.classList.remove('fest');app.innerHTML=startHtml();return}
   if(!S.info){app.innerHTML='<div class="laden">Trip wird geladen …</div>';return}
@@ -908,7 +911,7 @@ function menu(){
     <div class="reihe" style="margin-top:10px"><input class="feld" id="personneu" placeholder="Wer ist noch dabei?" autocomplete="off"><button class="rand-knopf" data-a="persondezue">Hinzufügen</button></div>
     <span class="lab">Währung des Trips</span>${wgPicker('trip',wg())}
     <span class="lab">Land (für Bier- und Drink-Vorschläge)</span>${landSelect('mland',t.land||landRaten(t.name,wg()))}
-    <button class="btn" data-a="rv-reisedaten">Reisedaten (Flug, Unterkunft)</button>
+    <button class="btn" data-a="rv-reisedaten">Reisedaten (Flug, Unterkunft)</button>${t.games?'<button class="btn" data-a="pg-namen">Namen in Proletegames</button>':''}
     <span class="lab">Kacheln rechts vom Bier</span><div class="kachel-wahl">${rechtsKacheln().map((v,i)=>kachelSelect(i,v)).join('')}</div>
     ${ichId()?`<button class="btn leise" data-a="nichtich">Ich bin nicht ${esc(pname(ichId()))}</button>`:''}
     <button class="btn leise" data-a="vergiss">Trip von diesem Handy entfernen</button>`:''}`);
@@ -934,7 +937,7 @@ async function tripStarte(){
   let code;
   try{for(let i=0;i<5;i++){code=rid(6);const d=await fb.db.doc(`${pfad(code)}/info/trip`).get();if(!d.exists)break}}catch(e){}
   const land=$('#tland')?.value||'';
-  const info={name,waehrung:F.waehrung,status:'offen',erstellt:Date.now(),personen:pers,preise:{},...(land?{land}:{})};
+  const info={name,waehrung:F.waehrung,status:'offen',erstellt:Date.now(),personen:pers,preise:{},...(land?{land}:{}),...abNeuerTrip()};
   fb.db.doc(`${pfad(code)}/info/trip`).set(info).catch(fehler);
   ls.set('pf_ich_'+code,pers[0].id);merkTrip(code,name,'offen');
   schliesse();oeffne(code);setTimeout(teilen,300);

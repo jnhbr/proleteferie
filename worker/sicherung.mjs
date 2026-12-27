@@ -1,11 +1,11 @@
 // Proleteferie – Sicherungen ansehen und zurückspielen
 // Die Sicherungen macht der Worker stündlich (Cloudflare KV «BACKUP», 8 Tage pro Stand, neuester Stand bleibt immer).
 //
-//   node worker/sicherung.mjs liste YB5QE2              alle Stände eines Trips
-//   node worker/sicherung.mjs zeige YB5QE2 [ZEIT|neu]   was in einem Stand steckt
+//   node worker/sicherung.mjs liste ABC234              alle Stände eines Trips
+//   node worker/sicherung.mjs zeige ABC234 [ZEIT|neu]   was in einem Stand steckt
 //   node worker/sicherung.mjs jetzt                     sofort sichern (alle Trips)
-//   node worker/sicherung.mjs zurueck YB5QE2 ZEIT       nur anzeigen, was passieren würde
-//   node worker/sicherung.mjs zurueck YB5QE2 ZEIT --wirklich [--genau]
+//   node worker/sicherung.mjs zurueck ABC234 ZEIT       nur anzeigen, was passieren würde
+//   node worker/sicherung.mjs zurueck ABC234 ZEIT --wirklich [--genau]
 //        --wirklich  schreibt die Einträge des Stands zurück (vorher wird der jetzige Stand gesichert)
 //        --genau     löscht zusätzlich, was nach dem Stand dazugekommen ist
 import { execFileSync } from 'node:child_process';
@@ -33,7 +33,7 @@ async function jetzt() {
 async function aktuell(c, col) {
   const docs = []; let seite = '';
   do {
-    const r = await fetch(`${FS}projects/meine-r/databases/(default)/documents/proleteferie/${c}/${col}?pageSize=300&key=${KEY}${seite ? '&pageToken=' + encodeURIComponent(seite) : ''}`);
+    const r = await fetch(`${FS}projects/meine-r/databases/(default)/documents/${c.length >= 16 ? 'proletegames' : 'proleteferie'}/${c}/${col}?pageSize=300&key=${KEY}${seite ? '&pageToken=' + encodeURIComponent(seite) : ''}`);
     const j = await r.json(); docs.push(...(j.documents || [])); seite = j.nextPageToken || '';
   } while (seite);
   return docs;
@@ -41,7 +41,7 @@ async function aktuell(c, col) {
 
 if (!befehl) { console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\nimport')[0]); process.exit(0); }
 if (befehl === 'jetzt') console.log(await jetzt());
-else if (!/^[A-Z0-9]{6}$/.test(code || '')) { console.error('Trip-Code fehlt (6 Zeichen, ohne Bindestrich, z. B. YB5QE2)'); process.exit(1); }
+else if (!/^([A-Z0-9]{6}|[A-Za-z0-9]{16,40})$/.test(code || '')) { console.error('Trip-Code fehlt (6 Zeichen, ohne Bindestrich, z. B. ABC234) oder Proletegames-Code'); process.exit(1); }
 else if (befehl === 'liste') { const s = staende(code); console.log(s.length ? s.join('\n') : 'Keine Stände (älter als 8 Tage? dann «zeige CODE neu»)'); }
 else if (befehl === 'zeige') { const b = lade(code, zeit); console.log(`Stand ${b.zeit} UTC: ${zaehle(b.daten)}`); }
 else if (befehl === 'zurueck') {
