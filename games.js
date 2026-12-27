@@ -47,6 +47,8 @@ function zuegeRoh(g) {
 const istRunde = z => !!(z.det || z.pkt);
 const anzRunden = g => zuegeVon(g).filter(istRunde).length;
 const erstDazu = g => new Set(zuegeVon(g).filter(z => z.dazu).map(z => z.dazu));
+// Von Hand beendet (Zug mit ende): Molotow und Schieber werten den Stand, sonst gibt es keinen Verlierer
+const vonHand = g => zuegeVon(g).some(z => z.ende);
 function hoseZustand(g) {
   const e = g.einst, leben = {}, raus = [], spaeter = erstDazu(g);
   let schwimmt = null, schwimmenWeg = !e.schwimmen;
@@ -59,7 +61,7 @@ function hoseZustand(g) {
     if (leben[p] <= 0) { if (!schwimmenWeg) { schwimmt = p; schwimmenWeg = true; } else raus.push(p); }
   }
   const aktiv = g.spieler.filter(p => !raus.includes(p));
-  const fertig = e.bisEiner ? aktiv.length <= 1 : raus.length >= 1;
+  const fertig = (e.bisEiner ? aktiv.length <= 1 : raus.length >= 1) || vonHand(g);
   return { leben, raus, schwimmt, aktiv, fertig, verlierer: raus[0] ? [raus[0]] : [], gewinner: e.bisEiner && aktiv.length === 1 ? aktiv : [] };
 }
 function tschiggZustand(g) {
@@ -77,7 +79,7 @@ function tschiggZustand(g) {
       else { runde++; dabei.forEach(p => leben[p] = e.leben); }
     }
   }
-  return { leben, striche, runde, fertig: !!verlierer, verlierer: verlierer ? [verlierer] : [], gewinner: [] };
+  return { leben, striche, runde, fertig: !!verlierer || vonHand(g), verlierer: verlierer ? [verlierer] : [], gewinner: [] };
 }
 // Weis ist in ganzen Punkten gespeichert (w = Tisch plus, h = Hand minus), Kartenpunkte k schon durch 10
 const wPlus = d => Math.round((d.w || 0) / 10) + (d.v || 0), wMinus = d => Math.round((d.h || 0) / 10);
@@ -95,8 +97,8 @@ function molotowZustand(g) {
     }
   }
   const max = Math.max(...Object.values(tot)), min = Math.min(...Object.values(tot));
-  const fertig = max >= g.einst.ziel || zuegeVon(g).some(z => z.ende);
-  return { tot, reihen, runden: reihen.filter(x => x.det), nullen, hand, fertig, verlierer: fertig ? g.spieler.filter(p => tot[p] === max) : [], gewinner: fertig ? g.spieler.filter(p => tot[p] === min) : [] };
+  const fertig = max >= g.einst.ziel || vonHand(g), werten = fertig && reihen.some(x => x.det);
+  return { tot, reihen, runden: reihen.filter(x => x.det), nullen, hand, fertig, verlierer: werten ? g.spieler.filter(p => tot[p] === max) : [], gewinner: werten ? g.spieler.filter(p => tot[p] === min) : [] };
 }
 // Teams aus der Sitzreihenfolge (Firestore kann keine Listen in Listen speichern)
 const teamsVon = g => [g.spieler.slice(0, 2), g.spieler.slice(2, 4)];
@@ -110,9 +112,8 @@ function schieberZustand(g) {
     runden.push({ ...z, m, r, key: zugKey(z) }); tot[0] += r[0]; tot[1] += r[1];
   }
   const z = g.einst.ziel, sieg = tot[0] >= z || tot[1] >= z ? (tot[0] >= tot[1] ? 0 : 1) : null;
-  const ende = zuegeVon(g).some(x => x.ende);
-  const fertig = sieg !== null || ende, s = sieg ?? (tot[0] >= tot[1] ? 0 : 1);
-  return { tot, runden, hand, fertig, gewinner: fertig ? teamsVon(g)[s] : [], verlierer: fertig ? teamsVon(g)[1 - s] : [], siegTeam: fertig ? s : null };
+  const fertig = sieg !== null || vonHand(g), werten = fertig && runden.length > 0, s = sieg ?? (tot[0] >= tot[1] ? 0 : 1);
+  return { tot, runden, hand, fertig, gewinner: werten ? teamsVon(g)[s] : [], verlierer: werten ? teamsVon(g)[1 - s] : [], siegTeam: werten ? s : null };
 }
 const ZUSTAND = { hose: hoseZustand, tschigg: tschiggZustand, molotow: molotowZustand, schieber: schieberZustand };
 const zustand = g => ZUSTAND[g.typ](g);
@@ -242,6 +243,9 @@ function schieberLive(g) {
 // Dieselbe Datei läuft in Proleteferie (ein Trip) und in Proletegames (alle Spiele, window.GAMES_APP).
 // Spiele aus den Ferien tragen dort trip + tripKey und sind nur zum Ansehen (abgleich.js schreibt sie).
 const nurLesen = g => !!(window.GAMES_APP && g?.tripKey);
+// Laufende Spiele sehen alle. Fertige zählen in Proletegames nur für die, die mitgespielt haben; im Trip zählt alles
+const dabei = g => !window.GAMES_APP || g.spieler.includes(ichId());
+const gewertet = () => (S.spiele || []).filter(dabei);
 // Startseite Games: nur das aktuelle Spiel (rot umrandet), alles andere liegt zugeklappt in Ordnern
 const zuletzt = g => g.geaendert || g.start || 0;
 function jetztHtml(g) {
@@ -253,7 +257,7 @@ function jetztHtml(g) {
   return `<button class="g-zeile g-jetzt" data-a="g-oeffne" data-id="${g.id}"><span class="g-jkopf"><b>${esc(G_TYP[g.typ].n)}</b><u>${info}</u></span><span class="g-jstand ${g.typ === 'schieber' ? 'breit' : ''}">${stand}</span><span class="g-jweiter">Weiterspielen${pfeil}</span></button>`;
 }
 RV.games = function () {
-  const laufen = (S.spiele || []).filter(g => g.status === 'laeuft').sort((a, b) => nurLesen(a) - nurLesen(b) || zuletzt(b) - zuletzt(a)), fertig = (S.spiele || []).filter(g => g.status === 'fertig');
+  const laufen = (S.spiele || []).filter(g => g.status === 'laeuft').sort((a, b) => nurLesen(a) - nurLesen(b) || dabei(b) - dabei(a) || zuletzt(b) - zuletzt(a)), fertig = gewertet().filter(g => g.status === 'fertig');
   const jetzt = laufen.find(g => !nurLesen(g)), andere = laufen.filter(g => g !== jetzt), rang = gamesRangListe(), stat = gamesStatistik(), sp = n => n === 1 ? '1 Spiel' : `${n} Spiele`;
   const zeile = g => { const st = zustand(g);
     const txt = g.status === 'fertig' ? (st.verlierer.length ? 'Verloren: ' + st.verlierer.map(gName).join(', ') : 'Fertig') : g.spieler.map(gName).join(', ');
@@ -269,7 +273,7 @@ RV.games = function () {
       ${rang ? klapp('gs-rang', 'Rangliste', '', rang) : ''}
       ${stat ? klapp('gs-stat', 'Statistik', '', `<div class="g-fakt g-stat">${stat}</div>`) : ''}
       ${fertig.length ? klapp('gs-fertig', 'Gespielt', sp(fertig.length), fertig.map(zeile).join('')) : ''}
-    </div>
+    </div>${window.gamesFuss || ''}
   </div>`;
 };
 RV.spiel = function () {
@@ -286,6 +290,7 @@ RV.spiel = function () {
   const ende = st.fertig ? `<div class="g-ende"><span class="ueber">Spiel fertig</span>
       ${st.verlierer.length ? `<b>${esc(st.verlierer.map(gName).join(' & '))} ${st.verlierer.length > 1 ? 'haben' : 'hat'} verloren</b>` : ''}
       ${st.gewinner.length ? `<span>Gewonnen: ${esc(st.gewinner.map(gName).join(' & '))}</span>` : ''}
+      ${st.verlierer.length || st.gewinner.length ? '' : '<span>Ohne Verlierer beendet</span>'}
       <button class="btn gelb" data-a="g-nochmals" data-id="${g.id}">Nochmals</button></div>` : '';
   const jass = g.typ === 'molotow' || g.typ === 'schieber', leise = (a, t, w = '') => `<button class="btn leise ${w}" data-a="${a}" data-id="${g.id}">${t}</button>`;
   return `<div class="wrap g-spiel g-${g.typ}">${rKopf(T.n, 'Games', 'games')}
@@ -434,6 +439,9 @@ function spielerListe() {
   if (ichId()) zul[ichId()] = Infinity;
   return [...personen()].sort((a, b) => (zul[b.id] || 0) - (zul[a.id] || 0) || a.name.localeCompare(b.name, 'de')).map(p => p.id);
 }
+// Favoriten (nur Proletegames, window.gFav): angezeigt werden sie, die Gewählten und auf Wunsch alle
+const favTeil = (liste, an, alle) => { const f = window.gFav?.(); return !f || alle ? liste : liste.filter(id => f.has(id) || an.includes(id)); };
+const favChip = (liste, an, alle, akt) => { const rest = liste.length - favTeil(liste, an, false).length; return rest ? `<button class="chip g-neuname" data-a="${akt}">${alle ? 'Nur Favoriten' : `Alle anzeigen (+${rest})`}</button>` : ''; };
 function neuSpielSheet(typ, vorlage) {
   const alle = personen().map(p => p.id), std = G_STD[typ], einst = JSON.parse(JSON.stringify(vorlage?.einst || ls.get(G_MERK(typ), null) || std));
   if (typ === 'schieber') einst.f = { ...std.f, ...fVon({ einst }) };
@@ -455,7 +463,8 @@ function gnZeichnen() {
   const box = S.sheet && S.sheet.dataset.typ === 'gneu' ? S.sheet.querySelector('.sheet') : sheet('', { typ: 'gneu' });
   box.innerHTML = `${kopfS(T.n)}
     <span class="lab">Wer spielt mit?${GN.typ === 'molotow' || GN.typ === 'schieber' ? ' (Reihenfolge wie am Tisch)' : ''}</span>
-    <div class="chips">${GN.liste.map(id => personen().find(p => p.id === id)).filter(Boolean).map(p => `<button class="chip ${nr(p.id) >= 0 ? 'an' : ''}" data-a="g-wer" data-p="${p.id}">${nr(p.id) >= 0 && (GN.typ === 'schieber' || GN.typ === 'molotow') ? (nr(p.id) + 1) + ' · ' : ''}${esc(p.name)}</button>`).join('')}${window.GAMES_APP ? '<button class="chip g-neuname" data-a="g-neuname">+ Neuer Name</button>' : ''}</div>
+    <div class="chips">${favTeil(GN.liste, GN.spieler, GN.alle).map(id => personen().find(p => p.id === id)).filter(Boolean).map(p => `<button class="chip ${nr(p.id) >= 0 ? 'an' : ''}" data-a="g-wer" data-p="${p.id}">${nr(p.id) >= 0 && (GN.typ === 'schieber' || GN.typ === 'molotow') ? (nr(p.id) + 1) + ' · ' : ''}${esc(p.name)}</button>`).join('')}${favChip(GN.liste, GN.spieler, GN.alle, 'g-alle')}${window.GAMES_APP ? '<button class="chip g-neuname" data-a="g-neuname">+ Neuer Name</button>' : ''}</div>
+    ${window.gFavKnopf?.() || ''}
     ${teamTxt}
     <span class="lab">Einstellungen</span>${einst}
     <button class="btn gelb" data-a="${GN.bearbeite ? 'g-einstok' : 'g-start'}">${GN.bearbeite ? 'Übernehmen' : 'Los'}</button>`;
@@ -474,8 +483,8 @@ function spielStarten() {
 function spielOeffnen(id) { if (spielVon(id)?.status === 'laeuft') ['neu', 'offen', 'rang', 'stat', 'fertig'].forEach(k => OFFEN.delete('gs-' + k)); S.spielId = id; S.ansicht = 'spiel'; S.runde = false; S.wahl = false; S.mp = null; S.ansage = null; S.edit = null; render(); scrollTo(0, 0); }
 
 function mehrSheet(g) {
-  const jass = g.typ === 'molotow' || g.typ === 'schieber', k = (a, t, w = '') => `<button class="btn ${w}" data-a="${a}" data-id="${g.id}">${t}</button>`;
-  sheet(`${kopfS(G_TYP[g.typ].n)}${k('g-einst', 'Einstellungen')}${jass && g.status === 'laeuft' ? k('g-beenden', 'Spiel jetzt beenden') : ''}${k('g-weg', 'Spiel löschen', 'warn')}`, { typ: 'gmehr' });
+  const k = (a, t, w = '') => `<button class="btn ${w}" data-a="${a}" data-id="${g.id}">${t}</button>`;
+  sheet(`${kopfS(G_TYP[g.typ].n)}${k('g-einst', 'Einstellungen')}${g.status === 'laeuft' ? k('g-beenden', 'Spiel beenden') : ''}${k('g-weg', 'Spiel löschen', 'warn')}`, { typ: 'gmehr' });
 }
 
 /* ---------- Mitspieler dazu, Reihenfolge ---------- */
@@ -483,7 +492,7 @@ let GD = null;
 function dazuSheet(g) {
   const frei = personen().filter(p => !g.spieler.includes(p.id));
   if (!frei.length) return toast('Es spielen schon alle mit');
-  GD = { id: g.id, liste: spielerListe(), p: frei.length === 1 ? frei[0].id : null, punkte: 0, leben: g.einst.leben, striche: 0 }; gdZeichnen();
+  GD = { id: g.id, liste: spielerListe().filter(id => !g.spieler.includes(id)), p: frei.length === 1 ? frei[0].id : null, punkte: 0, leben: g.einst.leben, striche: 0 }; gdZeichnen();
 }
 function gdZeichnen() {
   const g = spielVon(GD.id); if (!g) return schliesse();
@@ -494,7 +503,7 @@ function gdZeichnen() {
     h = schritt('punkte', 'Startet mit Punkten', 0, g.einst.ziel - 1) + `<div class="chips" style="margin-top:10px">${[['Null', 0], ['Tiefster', Math.max(0, Math.min(...t))], ['Schnitt', Math.max(0, schnitt)], ['Höchster', Math.max(0, Math.max(...t))]].map(([n, v]) => `<button class="chip ${GD.punkte === v ? 'an' : ''}" data-a="g-dst" data-k="punkte" data-n="${v}">${n} ${v}</button>`).join('')}</div>`; }
   else h = schritt('leben', 'Startet mit Leben', 1, 9) + (g.typ === 'tschigg' && g.einst.striche > 1 ? schritt('striche', 'Startet mit Strichen', 0, g.einst.striche - 1) : '');
   box.innerHTML = `${kopfS('Mitspieler dazu')}
-    <div class="chips">${GD.liste.map(id => personen().find(p => p.id === id)).filter(p => p && !g.spieler.includes(p.id)).map(p => `<button class="chip ${GD.p === p.id ? 'an' : ''}" data-a="g-dwer" data-p="${p.id}">${esc(p.name)}</button>`).join('')}</div>
+    <div class="chips">${favTeil(GD.liste, [GD.p], GD.alle).map(id => personen().find(p => p.id === id)).filter(Boolean).map(p => `<button class="chip ${GD.p === p.id ? 'an' : ''}" data-a="g-dwer" data-p="${p.id}">${esc(p.name)}</button>`).join('')}${favChip(GD.liste, [GD.p], GD.alle, 'g-dalle')}</div>
     <span class="lab">Handicap, wie abgemacht</span>${h}
     <button class="btn gelb" data-a="g-dok">Einsteigen</button>`;
 }
@@ -629,10 +638,10 @@ window.gGeladen = function () {
 addEventListener('pagehide', () => { try { if (S.ansicht === 'spiel') sessionStorage.setItem('pf_spiel', JSON.stringify({ code: S.code, id: S.spielId, runde: !!S.runde, zeit: Date.now() })); } catch (e) {} });
 
 /* ---------- Rangliste ---------- */
-// Über alle Spiele des Trips, auch laufende. Im Schieber zählt ein Match für beide im Team
+// Über alle Spiele des Trips (in Proletegames: alle, bei denen ich dabei war), auch laufende. Im Schieber zählt ein Match für beide im Team
 function gamesStatistik() {
   const nullen = {}, hand = {}, weis = {}, match = {}, konter = {}, dazu = (o, p, n) => { if (n) o[p] = (o[p] || 0) + n; };
-  for (const g of S.spiele || []) {
+  for (const g of gewertet()) {
     if (g.typ === 'molotow') for (const z of zuegeVon(g)) for (const p in z.det || {}) { const d = z.det[p]; dazu(nullen, p, d.nu ? 1 : 0); dazu(hand, p, d.h); dazu(match, p, d.m ? 1 : 0); }
     if (g.typ === 'schieber') for (const z of zuegeVon(g)) if (z.pkt) teamsVon(g).forEach((t, i) => t.forEach(p => { dazu(weis, p, z.weis?.[i]); if (z.match === i) dazu(z.konter ? konter : match, p, 1); }));
   }
@@ -642,20 +651,26 @@ function gamesStatistik() {
 }
 function gamesRangInhalt() { const r = gamesRangListe(), s = gamesStatistik(); return r + (s ? `<div class="g-fakt g-stat">${s}</div>` : ''); }
 function gamesRangListe() {
-  const fertig = (S.spiele || []).filter(g => g.status === 'fertig' && g.ergebnis);
+  const fertig = gewertet().filter(g => g.status === 'fertig' && g.ergebnis);
   if (!fertig.length) return '';
   const p = {};
   const an = (id, k, typ) => { p[id] = p[id] || { s: 0, n: 0, t: {} }; p[id][k]++; const t = p[id].t[typ] = p[id].t[typ] || { s: 0, n: 0 }; t[k]++; };
   for (const g of fertig) { (g.ergebnis.gewinner || []).forEach(id => an(id, 's', g.typ)); (g.ergebnis.verlierer || []).forEach(id => an(id, 'n', g.typ)); }
   return Object.entries(p).sort((a, b) => (b[1].s - b[1].n) - (a[1].s - a[1].n) || b[1].s - a[1].s).map(([id, v], i) => `<div class="rang"><span class="rn">${i + 1}</span><span class="rname">${esc(gName(id))}</span><span class="rwert">${v.s}:${v.n}</span>
-    <span class="rdetail">${Object.entries(v.t).map(([t, x]) => `${G_TYP[t].n} ${x.s} gewonnen, ${x.n} verloren`).join(' · ')}</span></div>`).join('') + '<p class="r-grau">Gewonnen : verloren. Bei Hose abe und Tschigg zählt nur, wer verliert.</p>';
+    <span class="rdetail">${Object.entries(v.t).map(([t, x]) => `${G_TYP[t].n} ${x.s} gewonnen, ${x.n} verloren`).join(' · ')}</span></div>`).join('') + `<p class="r-grau">Gewonnen : verloren. Bei Hose abe und Tschigg zählt nur, wer verliert.${window.GAMES_APP ? ' Gezählt sind die Spiele, bei denen du dabei warst.' : ''}</p>`;
 }
 window.gamesRang = () => { const i = gamesRangInhalt(); return i ? klapp('games', 'Games', (n => n === 1 ? '1 Spiel' : `${n} Spiele`)((S.spiele || []).length), i) : ''; };
 
-/* Gedrückt halten auf einem Spiel in der Liste: löschen (mit Rückgängig) */
-window.gSpielLoeschFrage = function (id) {
+/* Gedrückt halten auf einem Spiel in der Liste: beenden (wenn es läuft) oder löschen, beides mit Rückgängig */
+window.gSpielLoeschFrage = function (id, nurEnde) {
   const g = spielVon(id); if (!g || nurLesen(g)) return;
   const st = zustand(g), wer = g.spieler.map(gName).join(', ');
+  if (g.status === 'laeuft') return sheet(`${kopfS(esc(G_TYP[g.typ].n))}
+    <div class="loesch-was"><span style="margin:0">${esc(wer)}</span></div>
+    <button class="btn gelb" data-a="g-endeja" data-id="${id}">Spiel beenden</button>
+    <p class="hinweis">${zustand({ ...g, zuege: [...(g.zuege || []), { ende: true, zeit: 0 }] }).verlierer.length ? `Der aktuelle Stand zählt.${liveVon(g) ? ' Die angefangene Runde zählt nicht.' : ''}` : 'Endet ohne Verlierer, zählt nicht in der Rangliste.'}</p>
+    ${nurEnde ? '' : `<button class="btn warn" data-a="g-wegja" data-id="${id}">Spiel löschen</button>`}
+    <button class="btn leise" data-a="zu" style="margin-top:6px">Abbrechen</button>`, { typ: 'loesch' });
   sheet(`${kopfS('Spiel löschen?')}
     <div class="loesch-was"><b>${esc(G_TYP[g.typ].n)}</b><span>${esc(wer)}${g.status === 'fertig' ? ' · zählt dann nicht mehr in der Rangliste' : ` · ${(g.zuege || []).length} Schritte gespielt`}</span></div>
     <button class="btn warn" data-a="g-wegja" data-id="${id}">Löschen</button>
@@ -669,6 +684,8 @@ window.gamesKlick = function (a, el) {
   switch (a) {
     case 'g-neu': neuSpielSheet(el.dataset.t); return true;
     case 'g-oeffne': spielOeffnen(el.dataset.id); return true;
+    case 'g-alle': GN.alle = !GN.alle; gnZeichnen(); return true;
+    case 'g-dalle': GD.alle = !GD.alle; gdZeichnen(); return true;
     case 'g-wer': { if (GN.bearbeite) return toast('Dazunehmen geht im Spiel über «Mitspieler dazu»'), true; const p = el.dataset.p, i = GN.spieler.indexOf(p); if (i >= 0) GN.spieler.splice(i, 1); else GN.spieler.push(p); gnZeichnen(); return true; }
     case 'g-st': { const k = el.dataset.k, d = +el.dataset.d, min = +el.dataset.min, max = +el.dataset.max;
       if (k.startsWith('f.')) { const t = k.slice(2); GN.einst.f[t] = Math.min(max, Math.max(min, GN.einst.f[t] + d)); }
@@ -678,7 +695,9 @@ window.gamesKlick = function (a, el) {
     case 'g-start': spielStarten(); return true;
     case 'g-leben': if (g) { zugDazu(g, { p: el.dataset.p }); navigator.vibrate?.(12); } return true;
     case 'g-undo': if (g && g.zuege?.length) { zugZurueck(g); toast('Letzter Schritt rückgängig'); } return true;
-    case 'g-beenden': if (g && confirm('Spiel jetzt beenden und werten?')) { schliesse(); zugDazu(g, { ende: true }); } return true;
+    case 'g-beenden': if (g) window.gSpielLoeschFrage(g.id, true); return true;
+    case 'g-endeja': { schliesse(); if (!g || g.status !== 'laeuft') return true; S.runde = S.wahl = false; S.mp = S.edit = null; zugDazu(g, { ende: true });
+      toast('Spiel beendet', [['Weiterspielen', () => { const x = spielVon(g.id); if (x && zuegeRoh(x).pop()?.ende) zugZurueck(x); }]]); return true; }
     case 'g-nochmals': if (g) neuSpielSheet(g.typ, g); return true;
     case 'g-einst': if (g) { neuSpielSheet(g.typ, g); GN.bearbeite = g.id; gnZeichnen(); } return true;
     case 'g-einstok': { const alt = spielVon(GN.bearbeite); if (alt) { const upd = statusUpd({ ...alt, einst: GN.einst }); spielRef(alt.id).update({ einst: GN.einst, geaendert: Date.now(), ...fuerDb(upd) }).catch(fehler); lokal(alt.id, { einst: GN.einst, ...upd }); } schliesse(); return true; }
