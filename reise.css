@@ -145,10 +145,9 @@ textarea.feld{resize:vertical;font-size:16px;line-height:1.4}
 
 /* Games */
 .g-wahl{display:grid;grid-template-columns:1fr 1fr;gap:2px}
-.g-typ{display:flex;flex-direction:column;justify-content:flex-end;min-height:104px;padding:12px;background:#141412;border:1px solid var(--linie);text-align:left;position:relative}
+.g-typ{display:flex;flex-direction:column;justify-content:flex-end;min-height:84px;padding:12px;background:#141412;border:1px solid var(--linie);text-align:left;position:relative}
 .g-typ::before{content:'';position:absolute;left:12px;top:14px;width:22px;height:3px;background:var(--gelb)}
 .g-typ b{font:800 28px/.95 var(--kopf);text-transform:uppercase}
-.g-typ span{margin-top:6px;font:400 12px/1.3 var(--mono);color:var(--grau)}
 .g-typ:active{filter:brightness(1.2)}
 .g-zeile{display:flex;align-items:center;gap:12px;width:100%;padding:13px 0;border-bottom:1px solid var(--linie);text-align:left}
 .g-zeile b{flex:none;font:800 22px/1 var(--kopf);text-transform:uppercase}
@@ -418,3 +417,7 @@ button.g-tr:active,button.g-sr:active{background:#26241f}
 .g-trip{font-style:normal;color:var(--gelb)}
 .g-namen{display:block;width:100%;margin-top:14px;padding:12px;border:1px solid var(--gelb);color:var(--gelb);font-size:14px;text-align:left}
 .g-neuname{color:var(--gelb);border-style:dashed}
+/* Zurück-Geste vom linken Rand */
+.wisch{position:fixed;left:0;z-index:50;width:44px;height:44px;border-radius:50%;background:#2a2925;display:flex;align-items:center;justify-content:center;transform:translate(-48px,-50%);pointer-events:none}
+.wisch svg{width:22px;height:22px;fill:none;stroke:#f2efe6;stroke-width:2.5}
+.wisch.an{background:#fff139}.wisch.an svg{stroke:#0a0a09}

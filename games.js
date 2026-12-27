@@ -4,10 +4,10 @@
 // Die laufende Runde steht im Feld live {id, log}: jeder Tipp ist ein Eintrag im Log, alle Handys sehen und ergänzen dasselbe.
 
 const G_TYP = {
-  hose: { n: 'Hose abe', kurz: '3 Leben, einer darf schwimmen', min: 2 },
-  tschigg: { n: 'Tschigg', kurz: '3 Leben, 2 Striche', min: 2 },
-  molotow: { n: 'Molotow', kurz: 'Jeder für sich, wenig ist gut', min: 3 },
-  schieber: { n: 'Schieber', kurz: 'Jasstafel, 2 gegen 2', min: 4, max: 4 }
+  hose: { n: 'Hose abe', min: 2 },
+  tschigg: { n: 'Tschigg', min: 2 },
+  molotow: { n: 'Molotow', min: 3 },
+  schieber: { n: 'Schieber', min: 4, max: 4 }
 };
 const G_STD = {
   hose: { leben: 3, schwimmen: true, bisEiner: false },
@@ -262,7 +262,7 @@ RV.games = function () {
   const zeile = g => { const st = zustand(g);
     const txt = g.status === 'fertig' ? (st.verlierer.length ? 'Verloren: ' + st.verlierer.map(gName).join(', ') : 'Fertig') : g.spieler.map(gName).join(', ');
     return `<button class="g-zeile" data-a="g-oeffne" data-id="${g.id}"><b>${esc(G_TYP[g.typ].n)}</b><span>${nurLesen(g) ? `<em class="g-trip">${esc(g.trip)}</em> ` : ''}${esc(txt)}</span>${pfeil}</button>`; };
-  const wahl = `<div class="g-wahl">${Object.entries(G_TYP).map(([k, t]) => `<button class="g-typ" data-a="g-neu" data-t="${k}"><b>${t.n}</b><span>${t.kurz}</span></button>`).join('')}</div>`;
+  const wahl = `<div class="g-wahl">${Object.entries(G_TYP).map(([k, t]) => `<button class="g-typ" data-a="g-neu" data-t="${k}"><b>${t.n}</b></button>`).join('')}</div>`;
   return `<div class="wrap">${window.GAMES_APP ? window.gamesAppKopf() : rKopf('Games')}
     ${window.gNamenOffen?.() || ''}
     <div class="abschnitt">${jetzt ? 'Aktuelles Spiel' : 'Neues Spiel'}</div>
@@ -740,3 +740,30 @@ window.gamesKlick = function (a, el) {
   }
   return false;
 };
+
+/* ---------- Vom linken Rand nach innen wischen = Zurück-Pfeil (beide Apps) ----------
+   Ist ein Fenster offen, schliesst die Geste es. Auf der Startseite ohne Pfeil passiert nichts. */
+{
+  let w = null, zeichen = null;
+  const ziel = () => S.sheet ? S.sheet.querySelector('.s-zu') : document.querySelector('#app .zurueck');
+  const alsApp = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  const reicht = () => w.dx > 70 && w.dx > Math.abs(w.dy) * 1.5;
+  const weg = () => { w = null; zeichen?.remove(); zeichen = null; document.removeEventListener('touchmove', zieht); };
+  function zieht(e) {
+    if (!w) return; if (e.touches.length !== 1) return weg();
+    const t = e.touches[0]; w.dx = t.clientX - w.x; w.dy = t.clientY - w.y;
+    if (!w.quer) { if (Math.abs(w.dx) < 8 && Math.abs(w.dy) < 8) return; if (w.dx < Math.abs(w.dy)) return weg(); w.quer = true; halteStop();
+      zeichen = document.createElement('div'); zeichen.className = 'wisch'; zeichen.innerHTML = '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>'; zeichen.style.top = w.y + 'px'; document.body.appendChild(zeichen); }
+    if (e.cancelable) e.preventDefault();
+    zeichen.style.transform = `translate(${Math.min(70, Math.max(0, w.dx)) - 48}px,-50%)`; zeichen.classList.toggle('an', reicht());
+  }
+  document.addEventListener('touchstart', e => {
+    if (w) weg(); const t = e.touches[0];
+    if (e.touches.length !== 1 || t.clientX > 28 || !ziel() || e.target.closest('input[type=range]')) return;
+    // Im Browser (nicht vom Home-Bildschirm) würde Safari sonst die Seite verlassen
+    if (!alsApp && t.clientX <= 14 && e.cancelable) e.preventDefault();
+    w = { x: t.clientX, y: t.clientY, dx: 0, dy: 0, quer: false }; document.addEventListener('touchmove', zieht, { passive: false });
+  }, { passive: false });
+  document.addEventListener('touchend', () => { const los = w?.quer && reicht(); weg(); if (los) ziel()?.click(); });
+  document.addEventListener('touchcancel', weg);
+}
