@@ -239,17 +239,33 @@ function schieberLive(g) {
 }
 
 /* ---------- Ansichten ---------- */
+// Startseite Games: nur das aktuelle Spiel (rot umrandet), alles andere liegt zugeklappt in Ordnern
+const zuletzt = g => g.geaendert || g.start || 0;
+function jetztHtml(g) {
+  const st = zustand(g), r = anzRunden(g), feld = (n, w, k = '') => `<span class="${k}"><i>${esc(n)}</i><em>${w}</em></span>`;
+  const stand = g.typ === 'schieber' ? [0, 1].map(i => feld(teamName(g, i), mz(st.tot[i]))).join('')
+    : g.typ === 'molotow' ? g.spieler.map(p => feld(gName(p), mz(st.tot[p] || 0))).join('')
+    : g.spieler.map(p => feld(gName(p), st.raus?.includes(p) ? 'verloren' : st.schwimmt === p ? 'schwimmt' : `${Math.max(0, st.leben[p])} Leben`)).join('');
+  const info = g.typ === 'hose' ? '' : g.typ === 'tschigg' ? `Runde ${st.runde}` : liveVon(g) ? `Runde ${r + 1} läuft` : r === 1 ? '1 Runde gespielt' : `${r} Runden gespielt`;
+  return `<button class="g-zeile g-jetzt" data-a="g-oeffne" data-id="${g.id}"><span class="g-jkopf"><b>${esc(G_TYP[g.typ].n)}</b><u>${info}</u></span><span class="g-jstand ${g.typ === 'schieber' ? 'breit' : ''}">${stand}</span><span class="g-jweiter">Weiterspielen${pfeil}</span></button>`;
+}
 RV.games = function () {
-  const laufen = (S.spiele || []).filter(g => g.status === 'laeuft'), fertig = (S.spiele || []).filter(g => g.status === 'fertig').slice(0, 12);
+  const laufen = (S.spiele || []).filter(g => g.status === 'laeuft').sort((a, b) => zuletzt(b) - zuletzt(a)), fertig = (S.spiele || []).filter(g => g.status === 'fertig');
+  const [jetzt, ...andere] = laufen, rang = gamesRangListe(), stat = gamesStatistik(), sp = n => n === 1 ? '1 Spiel' : `${n} Spiele`;
   const zeile = g => { const st = zustand(g);
     const txt = g.status === 'fertig' ? (st.verlierer.length ? 'Verloren: ' + st.verlierer.map(gName).join(', ') : 'Fertig') : g.spieler.map(gName).join(', ');
     return `<button class="g-zeile" data-a="g-oeffne" data-id="${g.id}"><b>${esc(G_TYP[g.typ].n)}</b><span>${esc(txt)}</span>${pfeil}</button>`; };
+  const wahl = `<div class="g-wahl">${Object.entries(G_TYP).map(([k, t]) => `<button class="g-typ" data-a="g-neu" data-t="${k}"><b>${t.n}</b><span>${t.kurz}</span></button>`).join('')}</div>`;
   return `<div class="wrap">${rKopf('Games')}
-    <div class="abschnitt">Neues Spiel</div>
-    <div class="g-wahl">${Object.entries(G_TYP).map(([k, t]) => `<button class="g-typ" data-a="g-neu" data-t="${k}"><b>${t.n}</b><span>${t.kurz}</span></button>`).join('')}</div>
-    ${laufen.length ? `<div class="abschnitt">Läuft gerade</div>${laufen.map(zeile).join('')}` : ''}
-    ${gamesRangInhalt() ? `<div class="abschnitt">Rangliste Games</div>${gamesRangInhalt()}` : ''}
-    ${fertig.length ? `<div class="abschnitt">Gespielt</div>${fertig.map(zeile).join('')}` : ''}
+    <div class="abschnitt">${jetzt ? 'Aktuelles Spiel' : 'Neues Spiel'}</div>
+    ${jetzt ? jetztHtml(jetzt) : wahl}
+    <div class="r-klappen g-ordner">
+      ${jetzt ? klapp('gs-neu', 'Neues Spiel', '', wahl) : ''}
+      ${andere.length ? klapp('gs-offen', 'Weitere offene', sp(andere.length), andere.map(zeile).join('')) : ''}
+      ${rang ? klapp('gs-rang', 'Rangliste', '', rang) : ''}
+      ${stat ? klapp('gs-stat', 'Statistik', '', `<div class="g-fakt g-stat">${stat}</div>`) : ''}
+      ${fertig.length ? klapp('gs-fertig', 'Gespielt', sp(fertig.length), fertig.map(zeile).join('')) : ''}
+    </div>
   </div>`;
 };
 RV.spiel = function () {
@@ -443,7 +459,7 @@ function spielStarten() {
   S.spiele = [{ id: ref.id, ...doc }, ...(S.spiele || [])];
   schliesse(); spielOeffnen(ref.id); if (GN.typ === 'schieber') { S.wahl = true; S.rid = rundeMarke(spielVon(ref.id)); render(); }
 }
-function spielOeffnen(id) { S.spielId = id; S.ansicht = 'spiel'; S.runde = false; S.wahl = false; S.mp = null; S.ansage = null; S.edit = null; render(); scrollTo(0, 0); }
+function spielOeffnen(id) { if (spielVon(id)?.status === 'laeuft') ['neu', 'offen', 'rang', 'stat', 'fertig'].forEach(k => OFFEN.delete('gs-' + k)); S.spielId = id; S.ansicht = 'spiel'; S.runde = false; S.wahl = false; S.mp = null; S.ansage = null; S.edit = null; render(); scrollTo(0, 0); }
 
 function mehrSheet(g) {
   const jass = g.typ === 'molotow' || g.typ === 'schieber', k = (a, t, w = '') => `<button class="btn ${w}" data-a="${a}" data-id="${g.id}">${t}</button>`;

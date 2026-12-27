@@ -400,3 +400,18 @@ button.g-tr:active,button.g-sr:active{background:#26241f}
 .g-hose .g-unten,.g-tschigg .g-unten{grid-template-columns:1fr 1fr}
 .g-stat em{display:inline-block;margin-right:14px;font-style:normal;font-weight:500}
 .g-stat .erst{color:var(--gelb);font-weight:700}
+
+/* Games-Startseite ab 27.12.2026: aktuelles Spiel rot umrandet, Rest in Ordnern */
+.g-zeile.g-jetzt{display:block;padding:16px 14px 14px;background:#141412;border:3px solid var(--rot)}
+.g-jetzt>span{overflow:visible;white-space:normal}
+.g-jkopf{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.g-jkopf b{font-size:38px;color:var(--text)}
+.g-jkopf u{text-decoration:none;font-size:13px;color:var(--gelb)}
+.g-jstand{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;margin:12px 0 14px}
+.g-jstand.breit{grid-template-columns:1fr}
+.g-zeile .g-jstand>span{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:7px 0;border-bottom:1px solid var(--linie);color:var(--text)}
+.g-jstand i{min-width:0;overflow:hidden;text-overflow:ellipsis;font:600 15px/1.2 var(--fliess)}
+.g-jstand em{flex:none;font:600 14px var(--mono)}
+.g-zeile .g-jweiter{display:flex;justify-content:space-between;align-items:center;font:800 21px/1 var(--kopf);text-transform:uppercase;color:var(--gelb)}
+.g-ordner{margin-top:18px}
+.g-ordner .g-fakt{margin-top:0;border-top:0}
