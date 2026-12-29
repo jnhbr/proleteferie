@@ -64,22 +64,24 @@ function hoseZustand(g) {
   const fertig = (e.bisEiner ? aktiv.length <= 1 : raus.length >= 1) || vonHand(g);
   return { leben, raus, schwimmt, aktiv, fertig, verlierer: raus[0] ? [raus[0]] : [], gewinner: e.bisEiner && aktiv.length === 1 ? aktiv : [] };
 }
+// Tschigg (drei Einer in einer Runde) = Zug {tschigg: Person, an}: safe, bis der nächste Strich fällt
 function tschiggZustand(g) {
-  const e = g.einst, leben = {}, striche = {}, spaeter = erstDazu(g), dabei = g.spieler.filter(p => !spaeter.has(p));
+  const e = g.einst, leben = {}, striche = {}, safe = new Set(), spaeter = erstDazu(g), dabei = g.spieler.filter(p => !spaeter.has(p));
   let runde = 1, verlierer = null;
   dabei.forEach(p => { leben[p] = e.leben; striche[p] = 0; });
   for (const z of zuegeVon(g)) {
     if (verlierer) break;
     if (z.dazu) { dabei.push(z.dazu); leben[z.dazu] = z.leben; striche[z.dazu] = z.striche || 0; continue; }
-    if (!z.p) continue;
+    if (z.tschigg) { if (z.an) safe.add(z.tschigg); else safe.delete(z.tschigg); continue; }
+    if (!z.p || safe.has(z.p)) continue;
     leben[z.p]--;
     if (leben[z.p] <= 0) {
-      striche[z.p]++;
+      striche[z.p]++; safe.clear();
       if (striche[z.p] >= e.striche) verlierer = z.p;
       else { runde++; dabei.forEach(p => leben[p] = e.leben); }
     }
   }
-  return { leben, striche, runde, fertig: !!verlierer || vonHand(g), verlierer: verlierer ? [verlierer] : [], gewinner: [] };
+  return { leben, striche, safe, runde, fertig: !!verlierer || vonHand(g), verlierer: verlierer ? [verlierer] : [], gewinner: [] };
 }
 // Weis ist in ganzen Punkten gespeichert (w = Tisch plus, h = Hand minus), Kartenpunkte k schon durch 10
 const wPlus = d => Math.round((d.w || 0) / 10) + (d.v || 0), wMinus = d => Math.round((d.h || 0) / 10);
@@ -252,7 +254,7 @@ function jetztHtml(g) {
   const st = zustand(g), r = anzRunden(g), feld = (n, w, k = '') => `<span class="${k}"><i>${esc(n)}</i><em>${w}</em></span>`;
   const stand = g.typ === 'schieber' ? [0, 1].map(i => feld(teamName(g, i), mz(st.tot[i]))).join('')
     : g.typ === 'molotow' ? g.spieler.map(p => feld(gName(p), mz(st.tot[p] || 0))).join('')
-    : g.spieler.map(p => feld(gName(p), st.raus?.includes(p) ? 'verloren' : st.schwimmt === p ? 'schwimmt' : `${Math.max(0, st.leben[p])} Leben`)).join('');
+    : g.spieler.map(p => feld(gName(p), st.raus?.includes(p) ? 'verloren' : st.schwimmt === p ? 'schwimmt' : st.safe?.has(p) ? 'safe' : `${Math.max(0, st.leben[p])} Leben`)).join('');
   const info = g.typ === 'hose' ? '' : g.typ === 'tschigg' ? `Runde ${st.runde}` : liveVon(g) ? `Runde ${r + 1} läuft` : r === 1 ? '1 Runde gespielt' : `${r} Runden gespielt`;
   return `<button class="g-zeile g-jetzt" data-a="g-oeffne" data-id="${g.id}"><span class="g-jkopf"><b>${esc(G_TYP[g.typ].n)}</b><u>${info}</u></span><span class="g-jstand ${g.typ === 'schieber' ? 'breit' : ''}">${stand}</span><span class="g-jweiter">Weiterspielen${pfeil}</span></button>`;
 }
@@ -316,9 +318,9 @@ function hoseHtml(g, st) {
 function tschiggHtml(g, st) {
   const ohne = g.einst.striche <= 1;
   return `<p class="r-grau g-regel">${g.einst.leben} Leben${ohne ? ', ohne Striche: wer zuerst keine Leben hat, verliert' : `, bei ${g.einst.striche} Strichen verloren`}. Runde ${st.runde}.</p>
-  <div class="g-spieler">${g.spieler.map(p => { const raus = st.verlierer.includes(p);
-    return `<button class="g-p ${raus ? 'raus' : ''}" data-a="g-leben" data-id="${g.id}" data-p="${p}" ${st.fertig ? 'disabled' : ''}>
-    <b>${esc(gName(p))}</b>${!ohne ? `<span class="g-striche">${'|'.repeat(st.striche[p])}</span>` : ''}${raus ? '<span class="g-tag rot">verloren</span>' : pips(Math.max(0, st.leben[p]), g.einst.leben)}</button>`; }).join('')}</div>`;
+  <div class="g-spieler">${g.spieler.map(p => { const raus = st.verlierer.includes(p), safe = !st.fertig && st.safe.has(p);
+    return `<div class="g-tz ${safe ? 'safe' : ''}"><button class="g-p ${raus ? 'raus' : ''}" data-a="g-leben" data-id="${g.id}" data-p="${p}" ${st.fertig || safe ? 'disabled' : ''}>
+    <b>${esc(gName(p))}</b>${!ohne ? `<span class="g-striche">${'|'.repeat(st.striche[p])}</span>` : ''}${raus ? '<span class="g-tag rot">verloren</span>' : pips(Math.max(0, st.leben[p]), g.einst.leben)}</button>${st.fertig || nurLesen(g) ? '' : `<button class="g-tschiggb" data-a="g-tschigg" data-id="${g.id}" data-p="${p}" aria-pressed="${safe}">Tschigg</button>`}</div>`; }).join('')}</div>`;
 }
 // Kartenpunkte gross, Weis daneben: 10 (−5)
 function punkteHtml(d) {
@@ -694,6 +696,7 @@ window.gamesKlick = function (a, el) {
     case 'g-sw': GN.einst[el.dataset.k] = !GN.einst[el.dataset.k]; gnZeichnen(); return true;
     case 'g-start': spielStarten(); return true;
     case 'g-leben': if (g) { zugDazu(g, { p: el.dataset.p }); navigator.vibrate?.(12); } return true;
+    case 'g-tschigg': if (g) { const p = el.dataset.p; zugDazu(g, { tschigg: p, an: !zustand(g).safe.has(p) }); navigator.vibrate?.(12); } return true;
     case 'g-undo': if (g && g.zuege?.length) { zugZurueck(g); toast('Letzter Schritt rückgängig'); } return true;
     case 'g-beenden': if (g) window.gSpielLoeschFrage(g.id, true); return true;
     case 'g-endeja': { schliesse(); if (!g || g.status !== 'laeuft') return true; S.runde = S.wahl = false; S.mp = S.edit = null; zugDazu(g, { ende: true });
