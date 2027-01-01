@@ -334,7 +334,7 @@ textarea.feld{resize:vertical;font-size:16px;line-height:1.4}
 .g-fuss .btn{margin:0;padding:16px 6px}.g-fuss .btn:disabled{opacity:.4}
 .mp-jetzt{display:flex;align-items:baseline;justify-content:space-between;padding-top:8px}
 .mp-jetzt>span{font:800 34px/1 var(--kopf);color:var(--gelb)}.mp-jetzt small{font-size:14px;color:#b9b4a6}
-.mp-weis{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}.mp-weis.fuenf{grid-template-columns:repeat(5,1fr)}
+.mp-weis{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}.mp-weis.drei{grid-template-columns:repeat(3,1fr)}
 .mp-weis button{height:44px;border:1px solid var(--linie);font:800 21px/1 var(--kopf)}
 .mp-weis small{display:block;font:600 11px/1.1 var(--fliess)}
 .mp-weis.minus button{color:#7bd389}.mp-weis.plus button{color:#ff6a52}

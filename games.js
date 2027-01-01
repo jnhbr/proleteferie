@@ -361,7 +361,7 @@ function molotowRundeHtml(g, st) {
     return `<div class="wrap g-spiel g-voll">${rundeKopf(gName(p), titel)}
       <div class="mp-jetzt"><span>${punkteHtml(d)}</span>${d.w || d.h || d.v ? `<button data-a="g-lw0" data-id="${g.id}">Weis löschen</button>` : ''}<small>${total(p)}</small></div>
       <span class="lab">Tischweis · plus</span><div class="mp-weis plus">${tw('w').join('')}</div>
-      <span class="lab">Tischweis andere Farbe · doppelt</span><div class="mp-weis plus fuenf">${tw('w', 1).slice(0, 5).join('')}</div>
+      <span class="lab">Tischweis andere Farbe · doppelt</span><div class="mp-weis plus drei">${tw('w', 1).slice(0, 3).join('')}</div>
       <span class="lab">Handweis · minus</span><div class="mp-weis minus">${tw('h').join('')}</div>
       <span class="lab">Endpunkte</span>
       <div class="mp-zahlen">${Array.from({ length: 15 }, (_, i) => i + 1).map(k => `<button class="${d.k === k ? 'an' : ''}" data-a="g-lk" data-id="${g.id}" data-n="${k}">${k}</button>`).join('')}</div>
